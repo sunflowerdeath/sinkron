@@ -1,25 +1,28 @@
+import { makeObservable, autorun, toJS } from "mobx"
+import { pino, Logger } from "pino"
+
 import { Api } from "./api"
 import { User, Otp } from "./entities"
 import { env } from "./env"
+import { autoRetry } from "./utils/autoRetry"
 
-type AuthResponse = {
+type VerifyOtpResponse = {
     user: User
     token: string
 }
 
-type InitStoreProps = {}
+type AuthStoreProps = {}
 
 // Local storage key names
 const AUTH_TOKEN_KEY = "photon_auth_token"
-const USER_DATA_KEY = "photon_user_data"
+const USER_KEY = "photon_user"
 
-// Store that handles app initialization, and user login and logout procedure
-class InitStore {
+class AuthStore {
     authToken?: string
-    photon?: PhotonStore
+    appStore?: AppStore
     api: Api
 
-    constructor(props: InitStoreProps) {
+    constructor(props: AuthStoreProps) {
         this.authToken = localStorage.getItem(AUTH_TOKEN_KEY) || undefined
 
         this.api = new Api({
@@ -28,37 +31,43 @@ class InitStore {
         })
 
         if (this.authToken !== undefined) {
-            const user = localStorage.getItem(USER_DATA_KEY)
+            const user = localStorage.getItem(USER_KEY)
             if (user !== null) {
-                this.photon = new PhotonStore({
-                    initStore: this,
+                this.appStore = new AppStore({
+                    authStore: this,
                     user: JSON.parse(user),
                     // deepLink: this.deepLink
                 })
-                this.photon.fetchUser()
+                this.appStore.fetchUser()
             }
         }
+
+        makeObservable(this, {
+            appStore: true,
+        })
     }
 
     async issueOtp(email: string) {
         return await this.api.fetch<Otp>({
             method: "POST",
             url: "/api/auth/issue_otp",
-            data: { email },
+            body: { email },
         })
     }
 
     async verifyOtp(id: string, password: string) {
-        const { user, token } = await this.api.fetch<AuthResponse>({
+        const res = await this.api.fetch<VerifyOtpResponse>({
             method: "POST",
             url: "/api/auth/verify_otp",
-            data: { id, password, client_string: "TEST" },
+            body: { id, password, client_string: "TEST" },
         })
+        if (!res.isOk) return res
+        const { user, token } = res.value
         localStorage.setItem(AUTH_TOKEN_KEY, token)
-        localStorage.setItem(USER_DATA_KEY, JSON.stringify(user))
+        localStorage.setItem(USER_KEY, JSON.stringify(user))
         this.authToken = token
-        this.photon = new PhotonStore({
-            initStore: this,
+        this.appStore = new AppStore({
+            authStore: this,
             user,
             // deepLink: this.deepLink
         })
@@ -68,57 +77,66 @@ class InitStore {
     logout() {
         console.log("Logout")
         localStorage.removeItem(AUTH_TOKEN_KEY)
-        localStorage.removeItem(USER_DATA_KEY)
+        localStorage.removeItem(USER_KEY)
         this.authToken = undefined
-        this.photon?.dispose()
-        this.photon = undefined
+        this.appStore?.dispose()
+        this.appStore = undefined
         history.pushState({}, "", "/")
     }
 }
 
-type PhotonStoreProps = {
-    initStore: InitStore
+type AppStoreProps = {
+    authStore: AuthStore
     user: User
 }
 
 // Store that handles main application state
-class PhotonStore {
-    initStore: InitStore
+class AppStore {
+    authStore: AuthStore
     user: User
     api: Api
+    logger: Logger<string>
 
     userIsFetched = false
+    stopFetchUser?: () => void
 
-    constructor(props: PhotonStoreProps) {
-        const { user, initStore } = props
-        this.initStore = initStore
-        this.api = initStore.api
+    constructor(props: AppStoreProps) {
+        const { user, authStore } = props
+        this.authStore = authStore
+        this.api = authStore.api
         this.user = user
+
+        this.logger = pino({ level: "debug" })
+
+        makeObservable(this, {
+            user: true,
+        })
+
+        autorun(() => {
+            const json = JSON.stringify(toJS(this.user))
+            localStorage.setItem("photon-user", json)
+        })
     }
 
     async fetchUser() {
         this.stopFetchUser?.()
         this.stopFetchUser = autoRetry(async (retry) => {
             this.logger.debug("Fetching user...")
-            let user: User
-            try {
-                user = await this.api.fetch<User>({
-                    method: "GET",
-                    url: "/profile",
-                })
-            } catch (e) {
-                if (e instanceof FetchError && e.kind === "http") {
-                    // TODO if auth error - logout
-                    // this.logout()
-                    // else - keep trying
-                    this.logger.error("Fetch user received error response")
-                } else {
-                    this.logger.error("Couldn't fetch user, will retry")
-                    retry()
-                }
+
+            const fetchUserRes = await this.api.fetch<User>({
+                method: "GET",
+                url: "/api/profile",
+            })
+            if (!fetchUserRes.isOk) {
+                this.logger.error(
+                    { error: fetchUserRes.error },
+                    "Couldn't fetch user, will retry",
+                )
+                retry()
+                // TODO handle auth error - logout
                 return
             }
-            this.updateUser(user)
+            this.updateUser(fetchUserRes.value)
             this.userIsFetched = true
             this.logger.info("Fetch user success")
         })
@@ -129,6 +147,10 @@ class PhotonStore {
     }
 
     dispose() {}
+
+    logout() {
+        this.authStore.logout()
+    }
 }
 
-export { InitStore, PhotonStore }
+export { AuthStore, AppStore }

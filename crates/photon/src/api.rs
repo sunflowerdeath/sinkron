@@ -4,14 +4,16 @@ use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Request, State},
     middleware,
     response::Response,
     routing::{get, post},
 };
 use serde::Deserialize;
-use sinkron_common::api_helpers::json_response;
+use sinkron_common::api_helpers::{
+    err_response, get_header_value, json_response,
+};
 use uuid::Uuid;
 
 use crate::controllers::PhotonController;
@@ -34,17 +36,25 @@ impl PhotonApi {
             )
             .allow_methods(Any)
             .allow_headers(Any);
-        Router::new()
+
+        let public_router = Router::new()
             .route("/", get(root))
             .route("/auth/issue_otp", post(issue_otp))
             .route("/auth/verify_otp", post(verify_otp))
+            .with_state(self.controller.clone());
+
+        let protected_router = Router::new()
             .route("/profile", get(get_profile))
-            // .layer(middleware::from_fn_with_state(
-            // self.clone(),
-            // check_auth_token,
-            // ))
+            .layer(middleware::from_fn_with_state(
+                self.controller.clone(),
+                check_auth_token,
+            ))
+            .with_state(self.controller.clone());
+
+        Router::new()
+            .merge(public_router)
+            .merge(protected_router)
             .layer(cors)
-            .with_state(self.controller.clone())
     }
 }
 
@@ -79,10 +89,34 @@ async fn verify_otp(
     json_response(res)
 }
 
+#[derive(Clone)]
+struct CurrentUser {
+    user_id: Uuid,
+}
+
+async fn check_auth_token(
+    State(controller): State<Arc<PhotonController>>,
+    mut req: Request,
+    next: middleware::Next,
+) -> Response {
+    let Some(header) = get_header_value(&req, "x-photon-auth-token") else {
+        return err_response(RequestError::auth_failed(
+            "Invalid user authorization token",
+        ));
+    };
+    match controller.auth.check_auth_token(header).await {
+        Ok(user_id) => {
+            req.extensions_mut().insert(CurrentUser { user_id });
+            next.run(req).await
+        }
+        Err(error) => err_response(error),
+    }
+}
+
 async fn get_profile(
     State(controller): State<Arc<PhotonController>>,
-    Json(payload): Json<Id>,
+    Extension(user): Extension<CurrentUser>,
 ) -> Response {
-    let res = controller.auth.get_user_profile(payload.id).await;
+    let res = controller.auth.get_user_profile(user.user_id).await;
     json_response(res)
 }

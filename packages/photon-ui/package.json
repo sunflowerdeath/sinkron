@@ -20,6 +20,7 @@
         "mobx-react-lite": "^4.1.1",
         "mobx-utils": "^6.1.1",
         "oriente": "^0.1.14",
+        "pino": "^10.4.0",
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
         "react-use": "^17.6.1",

@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { validateEmail } from "../common/validations"
 import logoSvg from "../logo2.svg"
-import { InitStore } from "../store"
+import { AuthStore } from "../store"
 import { Col, Button, Input, Icon } from "../ui"
 
 type Otp = {
@@ -14,7 +14,7 @@ type Otp = {
 }
 
 type EmailStepProps = {
-    store: InitStore
+    store: AuthStore
     onComplete: (otp: Otp) => void
 }
 
@@ -28,7 +28,10 @@ const EmailStep = (props: EmailStepProps) => {
     >(fromPromise.resolve())
     const issueOtp = () => {
         const state = store.issueOtp(email)
-        state.then((otp) => onComplete(otp))
+        state.then((res) => {
+            console.log(res)
+            if (res.isOk) onComplete(res.value)
+        })
         setIssueOtpState(fromPromise(state))
     }
 
@@ -62,7 +65,7 @@ const EmailStep = (props: EmailStepProps) => {
 
 type PasswordStepProps = {
     otp: Otp
-    store: InitStore
+    store: AuthStore
     onGoBack: () => void
 }
 
@@ -117,7 +120,7 @@ const PasswordStep = (props: PasswordStepProps) => {
 type LoginState = { step: "email" } | { step: "code"; otp: Otp }
 
 type LoginViewProps = {
-    store: InitStore
+    store: AuthStore
 }
 
 const LoginView = observer((props: LoginViewProps) => {

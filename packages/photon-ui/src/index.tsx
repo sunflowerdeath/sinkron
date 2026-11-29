@@ -6,11 +6,22 @@ import { createRoot } from "react-dom/client"
 import { useTitle } from "react-use"
 import { Router, Switch, Route, Redirect, useLocation } from "wouter"
 
-import { InitStore } from "./store"
+import { AuthStore, AppStore } from "./store"
+import { Button } from "./ui"
 import { LoginView } from "./views/loginView"
 
-const PhotonView = observer(() => {
-    return <div>Photon</div>
+type PhotonViewProps = {
+    store: AppStore
+}
+
+const PhotonView = observer((props: PhotonViewProps) => {
+    const { store } = props
+    return (
+        <div>
+            Photon App
+            <Button onClick={() => store.logout()}>Logout</Button>
+        </div>
+    )
 })
 
 const Root = observer(() => {
@@ -19,7 +30,7 @@ const Root = observer(() => {
     useTitle("Photon")
 
     const store = useMemo(() => {
-        const store = new InitStore({})
+        const store = new AuthStore({})
         // @ts-expect-error expose store globally for debugging
         window.store = store
         return store
@@ -28,8 +39,8 @@ const Root = observer(() => {
     return (
         <OrienteProvider>
             <Router>
-                {store.photon ? (
-                    <PhotonView />
+                {store.appStore ? (
+                    <PhotonView store={store.appStore} />
                 ) : (
                     <Switch>
                         <Route

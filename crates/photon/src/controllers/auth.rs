@@ -26,6 +26,12 @@ pub struct VerifyOtp {
 }
 
 #[derive(Serialize)]
+pub struct VerifyOtpResponse {
+    token: String,
+    user: UserProfile,
+}
+
+#[derive(Serialize)]
 pub struct UserProfile {
     id: String,
 }
@@ -103,7 +109,7 @@ impl AuthController {
     pub async fn verify_otp(
         &self,
         props: VerifyOtp,
-    ) -> Result<AuthToken, RequestError> {
+    ) -> Result<VerifyOtpResponse, RequestError> {
         let VerifyOtp {
             id,
             password,
@@ -154,15 +160,22 @@ impl AuthController {
 
         self.delete_otp(&mut conn, &id).await?;
         let user = self.get_or_create_user(&mut conn, otp.email).await?;
-        self.create_auth_token(user.id, client_string).await
+        let token = self.create_auth_token(user.id, client_string).await?;
+
+        Ok(VerifyOtpResponse {
+            user: UserProfile {
+                id: user.id.to_string(),
+            },
+            token: token.token.to_string(),
+        })
     }
 
     pub async fn get_user_profile(
         &self,
         id: Uuid,
     ) -> Result<UserProfile, RequestError> {
-        // TODO
-        Err(RequestError::internal("Not implemented"))
+        // TODO implement fetching profile
+        Ok(UserProfile { id: id.to_string() })
     }
 
     pub async fn delete_other_auth_tokens(
@@ -207,6 +220,27 @@ impl AuthController {
             .collect();
 
         Ok(sessions)
+    }
+
+    pub async fn check_auth_token(
+        &self,
+        token: String,
+    ) -> Result<Uuid, RequestError> {
+        // TODO validate token is UUID or smth
+        // TODO check stuff like expired etc
+
+        // let Ok(token_uuid) = Uuid::parse_str(&token) else {
+            // return Err(RequestError::auth_failed("Invalid auth token"));
+        // };
+        Ok(Uuid::new_v4())
+
+        // let mut conn = self.db.get().await.map_err(internal_error)?;
+        // let token = schema::auth_tokens::table
+            // .filter(schema::auth_tokens::token.eq(token_uuid))
+            // .first::<AuthToken>(&mut conn)
+            // .await
+            // .map_err(internal_error)?;
+        // Ok(token.user_id)
     }
 
     // Helpers
