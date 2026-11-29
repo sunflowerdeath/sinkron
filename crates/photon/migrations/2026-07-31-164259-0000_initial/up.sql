@@ -16,7 +16,7 @@ CREATE TABLE "otps" (
 );
 
 CREATE TABLE "auth_tokens" (
-    "token" text NOT NULL PRIMARY KEY,
+    "token" uuid NOT NULL PRIMARY KEY,
     "created_at" timestamp with time zone NOT NULL DEFAULT now(),
     "expires_at" timestamp with time zone,
     "last_access" timestamp with time zone NOT NULL DEFAULT now(),

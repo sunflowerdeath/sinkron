@@ -14,7 +14,7 @@ pub struct SendEmailProps {
 }
 
 #[async_trait]
-pub trait EmailSender {
+pub trait EmailSender : Send + Sync {
     async fn send(&self, email: SendEmailProps) -> Result<(), RequestError>;
 }
 
@@ -24,7 +24,7 @@ pub struct FakeEmailSender {}
 impl EmailSender for FakeEmailSender {
     async fn send(&self, email: SendEmailProps) -> Result<(), RequestError> {
         let serialized = serde_json::to_string(&email).unwrap();
-        println!("Email sent:\n{}", serialized);
+        println!("Email sent 123:\n{}", serialized);
         Ok(())
     }
 }

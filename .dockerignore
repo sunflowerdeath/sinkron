@@ -1,3 +1,5 @@
 .git
 .dockerignore
 target
+node_modules
+packages/*/node_modules

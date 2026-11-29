@@ -84,7 +84,7 @@ const fetchJson = async <T extends object = object>(
     const request = fetch(url, {
         method,
         body,
-        credentials: "include",
+        credentials: "omit",
         headers: reqHeaders
     })
 

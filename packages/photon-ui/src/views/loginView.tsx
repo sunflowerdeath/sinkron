@@ -1,10 +1,11 @@
-import React from "react"
 import { observer } from "mobx-react-lite"
 import { fromPromise, IPromiseBasedObservable } from "mobx-utils"
+import React from "react"
 import { useState } from "react"
 
-import logoSvg from "../logo2.svg"
 import { validateEmail } from "../common/validations"
+import logoSvg from "../logo2.svg"
+import { InitStore } from "../store"
 import { Col, Button, Input, Icon } from "../ui"
 
 type Otp = {
@@ -13,22 +14,28 @@ type Otp = {
 }
 
 type EmailStepProps = {
+    store: InitStore
     onComplete: (otp: Otp) => void
 }
 
 const EmailStep = (props: EmailStepProps) => {
-    const { onComplete } = props
+    const { onComplete, store } = props
 
     const [email, setEmail] = useState("")
     const isValid = validateEmail(email)
-    const [loginState, setLoginState] = useState<IPromiseBasedObservable<any>>(
-        fromPromise.resolve(),
-    )
-    const login = () => {
-        onComplete({ email, id: "123" })
-        // const state = store.login(email)
-        // state.then((otp) => onComplete(otp))
-        // setLoginState(fromPromise(state))
+    const [issueOtpState, setIssueOtpState] = useState<
+        IPromiseBasedObservable<any>
+    >(fromPromise.resolve())
+    const issueOtp = () => {
+        const state = store.issueOtp(email)
+        state.then((otp) => onComplete(otp))
+        setIssueOtpState(fromPromise(state))
+    }
+
+    const onKeyPress = (event: React.KeyboardEvent) => {
+        if (event.key === "Enter") {
+            if (isValid) issueOtp()
+        }
     }
 
     return (
@@ -39,12 +46,13 @@ const EmailStep = (props: EmailStepProps) => {
                     value={email}
                     onChange={setEmail}
                     style={{ width: "100%" }}
+                    onKeyPress={onKeyPress}
                     autoFocus
                 />
             </Col>
             <Button
-                onClick={() => login()}
-                isDisabled={!isValid || loginState.state === "pending"}
+                onClick={() => issueOtp()}
+                isDisabled={!isValid || issueOtpState.state === "pending"}
             >
                 Continue
             </Button>
@@ -52,28 +60,29 @@ const EmailStep = (props: EmailStepProps) => {
     )
 }
 
-type CodeStepProps = {
+type PasswordStepProps = {
     otp: Otp
+    store: InitStore
     onGoBack: () => void
 }
 
-const CodeStep = (props: CodeStepProps) => {
-    const { onGoBack, otp } = props
+const PasswordStep = (props: PasswordStepProps) => {
+    const { onGoBack, otp, store } = props
 
-    const [code, setCode] = useState("")
-    const isValid = code.length === 6
-    const [sendCodeState, setSendCodeState] = useState<
+    const [password, setPassword] = useState("")
+    const isValid = password.length === 6
+    const [verifyOtpState, setVerifyOtpState] = useState<
         IPromiseBasedObservable<any>
     >(fromPromise.resolve())
 
-    const sendCode = () => {
-        const state = store.sendCode(code)
-        setSendCodeState(fromPromise(state))
+    const verifyOtp = () => {
+        const state = store.verifyOtp(otp.id, password)
+        setVerifyOtpState(fromPromise(state))
     }
 
     const onKeyPress = (event: React.KeyboardEvent) => {
         if (event.key === "Enter") {
-            if (isValid) sendCode()
+            if (isValid) verifyOtp()
         }
     }
 
@@ -82,8 +91,8 @@ const CodeStep = (props: CodeStepProps) => {
             <Col gap={4}>
                 <div>Enter code from your email:</div>
                 <Input
-                    value={code}
-                    onChange={setCode}
+                    value={password}
+                    onChange={setPassword}
                     style={{ width: "100%" }}
                     onKeyPress={onKeyPress}
                     autoFocus
@@ -93,8 +102,8 @@ const CodeStep = (props: CodeStepProps) => {
                 </div>
             </Col>
             <Button
-                onClick={sendCode}
-                isDisabled={!isValid || sendCodeState.state === "pending"}
+                onClick={verifyOtp}
+                isDisabled={!isValid || verifyOtpState.state === "pending"}
             >
                 Continue
             </Button>
@@ -107,7 +116,12 @@ const CodeStep = (props: CodeStepProps) => {
 
 type LoginState = { step: "email" } | { step: "code"; otp: Otp }
 
-const LoginView = observer(() => {
+type LoginViewProps = {
+    store: InitStore
+}
+
+const LoginView = observer((props: LoginViewProps) => {
+    const { store } = props
     const [loginState, setLoginState] = useState<LoginState>({ step: "email" })
     return (
         <Col
@@ -126,7 +140,7 @@ const LoginView = observer(() => {
                 style={{
                     alignSelf: "center",
                     width: "100%",
-                    height: "auto"
+                    height: "auto",
                 }}
                 fill="#8B008B"
             />
@@ -135,11 +149,13 @@ const LoginView = observer(() => {
                     onComplete={(otp: Otp) =>
                         setLoginState({ step: "code", otp })
                     }
+                    store={store}
                 />
             ) : (
-                <CodeStep
+                <PasswordStep
                     onGoBack={() => setLoginState({ step: "email" })}
                     otp={loginState.otp}
+                    store={store}
                 />
             )}
         </Col>

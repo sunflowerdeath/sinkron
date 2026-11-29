@@ -109,16 +109,6 @@ class UploadQueue {
         }
     }
 
-    requeue(fileId: string): boolean {
-        const item = this.items.get(fileId)
-        if (!item) return false
-
-        const newItem = { ...item, status: INITIAL_STATUS }
-        this.remove(fileId)
-        this.add(newItem)
-        return true
-    }
-
     start() {
         if (this.isRunning) return
         this.isRunning = true

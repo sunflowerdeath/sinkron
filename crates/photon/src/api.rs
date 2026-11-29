@@ -1,7 +1,8 @@
+use axum::debug_handler;
+use axum::http::HeaderValue;
 use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
 
-use uuid::Uuid;
-use serde::Deserialize;
 use axum::{
     Json, Router,
     extract::{Request, State},
@@ -9,10 +10,13 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
+use serde::Deserialize;
 use sinkron_common::api_helpers::json_response;
+use uuid::Uuid;
 
-use crate::controllers::auth::VerifyOtp;
 use crate::controllers::PhotonController;
+use crate::controllers::auth::VerifyOtp;
+use crate::error::RequestError;
 
 pub struct PhotonApi {
     controller: Arc<PhotonController>,
@@ -24,6 +28,12 @@ impl PhotonApi {
     }
 
     pub fn router(&self) -> Router {
+        let cors = CorsLayer::new()
+            .allow_origin(
+                "http://localhost:1337".parse::<HeaderValue>().unwrap(),
+            )
+            .allow_methods(Any)
+            .allow_headers(Any);
         Router::new()
             .route("/", get(root))
             .route("/auth/issue_otp", post(issue_otp))
@@ -33,11 +43,12 @@ impl PhotonApi {
             // self.clone(),
             // check_auth_token,
             // ))
+            .layer(cors)
             .with_state(self.controller.clone())
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct IssueOtp {
     email: String,
 }
@@ -51,11 +62,12 @@ async fn root() -> &'static str {
     "Photon api"
 }
 
+#[debug_handler]
 async fn issue_otp(
     State(controller): State<Arc<PhotonController>>,
     Json(payload): Json<IssueOtp>,
 ) -> Response {
-    let res = controller.auth.issue_otp(payload.email).await;
+    let res = controller.auth.issue_otp(payload.email.clone()).await;
     json_response(res)
 }
 

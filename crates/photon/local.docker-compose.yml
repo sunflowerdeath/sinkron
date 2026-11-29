@@ -1,0 +1,41 @@
+version: "3.9"
+
+services:
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            - POSTGRES_USER=postgres
+            - POSTGRES_PASSWORD=password
+            - POSTGRES_DB=photon
+        command: postgres -c log_statement=all
+        healthcheck:
+            test: pg_isready -U postgres
+            interval: 3s
+            retries: 3
+            start_period: 3s
+            timeout: 3s
+        ports:
+            - 5432:5432
+
+    photon:
+        build:
+          context: ../..
+          dockerfile: photon.Dockerfile
+        environment:
+            PHOTON_CONFIG: >
+                {
+                    "host": "0.0.0.0",
+                    "port": 80,
+                    "db": {
+                        "host": "postgres",
+                        "port": 5432,
+                        "user": "postgres",
+                        "password": "password",
+                        "database": "photon"
+                    }
+                }
+        depends_on:
+            postgres:
+                condition: service_healthy
+        ports:
+            - 80:80

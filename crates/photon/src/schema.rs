@@ -2,7 +2,7 @@
 
 diesel::table! {
     auth_tokens (token) {
-        token -> Text,
+        token -> Uuid,
         created_at -> Timestamptz,
         expires_at -> Nullable<Timestamptz>,
         last_access -> Timestamptz,

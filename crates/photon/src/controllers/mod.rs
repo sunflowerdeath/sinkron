@@ -1,7 +1,10 @@
 pub mod auth;
 
+use std::sync::Arc;
+
 use sinkron_common::db::DbConnectionManager;
 
+use crate::email::FakeEmailSender;
 use auth::AuthController;
 
 pub struct PhotonController {
@@ -10,8 +13,9 @@ pub struct PhotonController {
 
 impl PhotonController {
     pub fn new(db: DbConnectionManager) -> Self {
+        let fake_sender = Arc::new(FakeEmailSender {});
         Self {
-            auth: AuthController::new(db),
+            auth: AuthController::new(db, fake_sender),
         }
     }
 }

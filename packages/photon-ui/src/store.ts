@@ -40,19 +40,19 @@ class InitStore {
         }
     }
 
-    async login(email: string) {
+    async issueOtp(email: string) {
         return await this.api.fetch<Otp>({
             method: "POST",
-            url: "/login",
+            url: "/api/auth/issue_otp",
             data: { email },
         })
     }
 
-    async sendCode(id: string, code: string) {
+    async verifyOtp(id: string, password: string) {
         const { user, token } = await this.api.fetch<AuthResponse>({
             method: "POST",
-            url: "/code",
-            data: { id, code },
+            url: "/api/auth/verify_otp",
+            data: { id, password, client_string: "TEST" },
         })
         localStorage.setItem(AUTH_TOKEN_KEY, token)
         localStorage.setItem(USER_DATA_KEY, JSON.stringify(user))
@@ -104,7 +104,7 @@ class PhotonStore {
             try {
                 user = await this.api.fetch<User>({
                     method: "GET",
-                    url: "/profile"
+                    url: "/profile",
                 })
             } catch (e) {
                 if (e instanceof FetchError && e.kind === "http") {

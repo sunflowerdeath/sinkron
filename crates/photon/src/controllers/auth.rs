@@ -12,14 +12,14 @@ use sinkron_common::db::{DbConnection, DbConnectionManager};
 use crate::email::{EmailSender, SendEmailProps};
 use crate::error::{RequestError, internal_error};
 use crate::models;
-use crate::models::{Otp, User};
+use crate::models::{AuthToken, Otp, User};
 use crate::schema;
 
 const OTP_MAX_ATTEMPTS: i16 = 3;
 const OTP_EXPIRATION_DURATION: Duration = Duration::minutes(30);
 
 #[derive(Deserialize)]
-pub struct AuthWithOtp {
+pub struct VerifyOtp {
     id: Uuid,
     password: String,
     client_string: String,
@@ -40,7 +40,7 @@ pub struct Session {
 
 fn validate_email(email: &str) -> bool {
     // TODO
-    false
+    true
 }
 
 pub struct AuthController {
@@ -56,28 +56,31 @@ impl AuthController {
         Self { db, email_sender }
     }
 
-    pub async fn send_otp(&self, email: String) -> Result<Otp, RequestError> {
+    pub async fn issue_otp(&self, email: String) -> Result<Otp, RequestError> {
         if !validate_email(&email) {
             return Err(RequestError::bad_request("Invalid email address"));
         }
 
-        let mut rng = rand::rng();
-        let code = rng.random_range(100000..1000000).to_string();
-        let html = "Enter this code on the sign-in page:<br/><b>${code}</b>"
-            .to_string();
-        let text = "Enter this code on the sign-in page:\n${code}".to_string();
+        let code = {
+            let mut rng = rand::rng();
+            let code = rng.random_range(0..1_000_000);
+            format!("{:06}", code)
+        };
+        let html =
+            format!("Enter this code on the sign-in page:<br/><b>{code}</b>")
+                .to_string();
+        let text =
+            format!("Enter this code on the sign-in page:\n{code}").to_string();
 
-        let send_res = self
-            .email_sender
-            .send(SendEmailProps {
-                from: None,
-                sender: "Photon".to_string(),
-                to: email.clone(),
-                subject: "Photon Verification Code".to_string(),
-                text,
-                html,
-            })
-            .await;
+        let send_props = SendEmailProps {
+            from: None,
+            sender: "Photon".to_string(),
+            to: email.clone(),
+            subject: "Photon Verification Code".to_string(),
+            text,
+            html,
+        };
+        let send_res = self.email_sender.send(send_props).await;
 
         if let Err(send_err) = send_res {
             // TODO log send err
@@ -97,11 +100,11 @@ impl AuthController {
         Ok(otp)
     }
 
-    pub async fn auth_with_otp(
+    pub async fn verify_otp(
         &self,
-        props: AuthWithOtp,
-    ) -> Result<models::AuthToken, RequestError> {
-        let AuthWithOtp {
+        props: VerifyOtp,
+    ) -> Result<AuthToken, RequestError> {
+        let VerifyOtp {
             id,
             password,
             client_string,
@@ -111,7 +114,8 @@ impl AuthController {
 
         let otp = schema::otps::table
             .find(id)
-            .first::<models::Otp>(&mut conn)
+            .select(models::Otp::as_select())
+            .first(&mut conn)
             .await
             .map_err(|err| match err {
                 diesel::NotFound => RequestError::not_found(
@@ -164,7 +168,7 @@ impl AuthController {
     pub async fn delete_other_auth_tokens(
         &self,
         user_id: Uuid,
-        token: &str,
+        token: Uuid,
     ) -> Result<(), RequestError> {
         let mut conn = self.db.get().await.map_err(internal_error)?;
         let _ = diesel::delete(schema::auth_tokens::table)
@@ -179,7 +183,7 @@ impl AuthController {
     pub async fn get_active_sessions(
         &self,
         user_id: Uuid,
-        token: &str,
+        token: Uuid,
     ) -> Result<Vec<Session>, RequestError> {
         let mut conn = self.db.get().await.map_err(internal_error)?;
 
@@ -258,7 +262,11 @@ impl AuthController {
             ));
         }
 
-        let new_user = models::NewUser { email };
+        let new_user = models::NewUser {
+            id: Uuid::new_v4(),
+            email,
+            picture: "{}".to_string(),
+        };
         let user = diesel::insert_into(schema::users::table)
             .values(&new_user)
             .returning(models::User::as_returning())
@@ -285,7 +293,9 @@ impl AuthController {
             return Err(RequestError::unprocessable("User not found."));
         }
 
+        let token_value = Uuid::new_v4();
         let new_token = models::NewAuthToken {
+            token: token_value,
             user_id,
             client_string,
         };
