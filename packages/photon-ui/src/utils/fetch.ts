@@ -8,14 +8,14 @@ const Result = {
 }
 
 export type FetchError =
-    // | { kind: "request_aborted"; message: string; details: any }
+    | { kind: "request_aborted"; message: string; details: any }
     | { kind: "request_error"; message: string; details: any }
     | { kind: "response_parse_error"; message: string; details: any }
     | { kind: "response_error"; response: Response }
 
-const parseResponseAsJson = async (
+const parseResponseAsJson = async <T extends object = object>(
     response: Response,
-): Promise<ResultType<object, FetchError>> => {
+): Promise<ResultType<T, FetchError>> => {
     const contentType = response.headers.get("content-type")
     const isJson = contentType && contentType.indexOf("application/json") !== -1
     if (!isJson) {
@@ -28,7 +28,7 @@ const parseResponseAsJson = async (
         })
     }
     try {
-        return Result.ok(await response.json())
+        return Result.ok((await response.json()) as T)
     } catch (e) {
         return Result.err({
             kind: "response_parse_error",
@@ -38,20 +38,31 @@ const parseResponseAsJson = async (
     }
 }
 
-const fetch2 = async (
-    request: Promise<Response>,
+const isAbortError = (e: Error) =>
+    e instanceof DOMException && e.name === "AbortError"
+
+const fetchResult = async (
+    url: string,
+    options?: RequestInit,
 ): Promise<ResultType<Response, FetchError>> => {
+    const request = fetch(url, options)
     let response: Response | undefined = undefined
     try {
         response = await request
     } catch (e) {
+        if (isAbortError(e)) {
+            return Result.err({
+                kind: "request_aborted",
+                message: "Request was aborted",
+                details: { originalError: e },
+            })
+        }
         return Result.err({
             kind: "request_error",
             message: "Couldn't send request",
             details: { originalError: e, response },
         })
     }
-
     if (response.ok) {
         return Result.ok(response)
     } else {
@@ -60,16 +71,12 @@ const fetch2 = async (
 }
 
 const fetchJson = async <T extends object>(
-    request: Promise<Response>,
-) : Promise<ResultType<T, FetchError>> => {
-    const res = await fetch2(request)
-    if (res.isOk) {
-        const parseRes = await parseResponseAsJson(res.value)
-        if (!parseRes.isOk) return parseRes
-        return Result.ok(parseRes.value as T)
-    } else {
-        return res
-    }
+    url: string,
+    options?: RequestInit,
+): Promise<ResultType<T, FetchError>> => {
+    const res = await fetchResult(url, options)
+    if (!res.isOk) return res
+    return await parseResponseAsJson<T>(res.value)
 }
 
-export { Result, parseResponseAsJson, fetch2, fetchJson }
+export { Result, parseResponseAsJson, fetchResult, fetchJson }

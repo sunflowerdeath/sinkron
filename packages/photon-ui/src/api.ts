@@ -4,28 +4,30 @@ import {
     parseResponseAsJson,
     Result,
     ResultType,
-} from "./fetch2"
+} from "./utils/fetch"
 
 const AUTH_HEADER = "x-photon-auth-token"
 
 export interface ApiErrorResponse {
-    error: { message: string } & { [key: string]: any }
+    error: { message: string; code: string } & { [key: string]: any }
 }
 
-const isApiErrorResponse = (data: object | undefined): data is ApiError =>
+const isApiErrorResponse = (
+    data: object | undefined,
+): data is ApiErrorResponse =>
     data !== undefined && "error" in data && typeof data.error === "object"
 
 type ApiError =
     | FetchError
     | { kind: "response_api_error"; code: string; message: string }
 
-export interface ApiProps {
+export type ApiProps = {
     baseUrl?: string
     getToken: () => string | undefined
     unauthorizedCallback?: () => void
 }
 
-export interface FetchParams {
+export type FetchParams = {
     method?: "GET" | "POST"
     url: string
     body?: { [key: string]: any }
@@ -46,24 +48,28 @@ class Api {
         params: FetchParams,
     ): Promise<ResultType<T, ApiError>> {
         const { url, headers, body, method } = params
-        const request = fetch(this.baseUrl + url, {
+
+        const reqHeaders = {
+            ...headers,
+            "content-type": "application/json",
+        }
+        const token = this.getToken()
+        if (token) reqHeaders[AUTH_HEADER] = token
+
+        const res = await fetchJson<T>(this.baseUrl + url, {
             method,
-            headers: {
-                ...headers,
-                "content-type": "application/json",
-                [AUTH_HEADER]: this.getToken()!, // TODO
-            },
+            headers: reqHeaders,
             body: JSON.stringify(body),
         })
-        const res = await fetchJson<T>(request)
         if (!res.isOk) {
             if (res.error.kind === "response_error") {
                 const parseRes = await parseResponseAsJson(res.error.response)
                 if (!parseRes.isOk) return parseRes
                 if (isApiErrorResponse(parseRes.value)) {
+                    // TODO handle auth error
                     return Result.err({
-                        ...parseRes.value,
                         kind: "response_api_error",
+                        ...parseRes.value.error,
                     })
                 } else {
                     // original response error
@@ -73,29 +79,6 @@ class Api {
         }
         return res
     }
-
-    // fetch<T extends object>(params: FetchParams) {
-    // const { url, headers, ...rest } = params
-    // const token = this.getToken()
-    // const fetchParams = {
-    // ...rest,
-    // url: this.baseUrl + url,
-    // headers: token
-    // ? { ...headers, [authTokenHeader]: token }
-    // : headers
-    // }
-    // return fetch2<T>(fetchParams).catch((error: FetchError) => {
-    // // TODO handle http 401
-    // if (error.kind === "http" && isApiError(error.data)) {
-    // throw new FetchError({
-    // kind: "application",
-    // message: error.data.error.message,
-    // data: error.data.error
-    // })
-    // }
-    // throw error
-    // })
-    // }
 }
 
 export { Api }

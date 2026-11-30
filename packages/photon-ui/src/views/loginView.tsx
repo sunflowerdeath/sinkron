@@ -3,10 +3,10 @@ import { fromPromise, IPromiseBasedObservable } from "mobx-utils"
 import React from "react"
 import { useState } from "react"
 
-import { validateEmail } from "../common/validations"
 import logoSvg from "../logo2.svg"
 import { AuthStore } from "../store"
 import { Col, Button, Input, Icon } from "../ui"
+import { validateEmail } from "../utils/validations"
 
 type Otp = {
     id: string
