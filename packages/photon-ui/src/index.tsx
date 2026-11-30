@@ -1,7 +1,6 @@
 import { range } from "lodash-es"
 import { observer } from "mobx-react-lite"
 import { OrienteProvider } from "oriente"
-import React from "react"
 import { useMemo } from "react"
 import { createRoot } from "react-dom/client"
 import { useTitle } from "react-use"

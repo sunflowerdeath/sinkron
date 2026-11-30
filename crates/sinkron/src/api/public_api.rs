@@ -7,11 +7,10 @@ use axum::{
     extract::{DefaultBodyLimit, Query, Request, State},
     middleware,
     response::Response,
-    routing::{any, get, post},
+    routing::{any, post},
 };
 use log::debug;
 use serde::Deserialize;
-use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::protocol::{ServerMessage, serialize_with_channel_prefix};

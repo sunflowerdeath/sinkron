@@ -1,4 +1,4 @@
-FROM rust:1.97-alpine3.21 AS build
+FROM rust:1.100-alpine3.24 AS build
 COPY . /app
 WORKDIR /app
 RUN apk add --no-cache musl-dev

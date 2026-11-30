@@ -651,8 +651,8 @@ async fn test_files() {
     // init file upload that exceeds collection storage limit
     let file_id = Uuid::new_v4();
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": file_id,
+        "colId": col.clone(),
+        "fileId": file_id,
         "size": 1024 * 1024 * 20, // 20 Mb
         "checksum": "", // TODO checksum
     })
@@ -682,8 +682,8 @@ async fn test_files() {
     // init file upload
     let file_id = Uuid::new_v4();
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": file_id,
+        "colId": col.clone(),
+        "fileId": file_id,
         "size": file_size,
         "checksum": "", // TODO checksum
     })
@@ -792,9 +792,9 @@ async fn test_files() {
 
     // get file chunk
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": file_id,
-        "chunk_number": 1
+        "colId": col.clone(),
+        "fileId": file_id,
+        "chunkNumber": 1
     })
     .to_string();
     let res =
@@ -805,9 +805,9 @@ async fn test_files() {
     assert!(bytes == &first_chunk_data, "Chunk data is wrong");
 
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": file_id,
-        "chunk_number": 2
+        "colId": col.clone(),
+        "fileId": file_id,
+        "chunkNumber": 2
     })
     .to_string();
     let res =
@@ -825,8 +825,8 @@ async fn test_files() {
 
     // upload new file
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": new_file_id,
+        "colId": col.clone(),
+        "fileId": new_file_id,
         "size": new_file_size,
         "checksum": "", // TODO checksum
     })
@@ -875,9 +875,9 @@ async fn test_files() {
 
     // check that first file is deleted
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": file_id,
-        "chunk_number": 1
+        "colId": col.clone(),
+        "fileId": file_id,
+        "chunkNumber": 1
     })
     .to_string();
     let res =
@@ -910,9 +910,9 @@ async fn test_files() {
 
     // check that new file is deleted
     let payload = json!({
-        "col_id": col.clone(),
-        "file_id": new_file_id,
-        "chunk_number": 1
+        "colId": col.clone(),
+        "fileId": new_file_id,
+        "chunkNumber": 1
     })
     .to_string();
     let res =

@@ -81,8 +81,8 @@ pub struct GetFileChunk {
     chunk_number: u32,
 }
 
+// no camel case, because it is used as Query in url
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct UploadFileChunk {
     file_id: Uuid,
     col_id: String,

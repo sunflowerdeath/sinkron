@@ -4,16 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-tokio = { version = "1.49.0", features = ["rt-multi-thread"] } 
+base64 = "0.23.1"
 futures-util = "0.3.32"
-tokio-tungstenite = "0.29"
-uuid = { version = "1.20.0", features = ["serde", "v4"] }
-tungstenite = "0.29.0"
+loro = { workspace = true }
+reqwest = { workspace = true } 
+rand = "0.10.2"
 sinkron = { path = "../sinkron" }
 sinkron-common = { path = "../sinkron-common" }
 sinkron-client = { path = "../sinkron-client" }
-serde_json.workspace = true
-loro = "1.16.0"
-base64 = "0.23.1"
-reqwest = "0.13.5"
-rand = "0.10.2"
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tokio-tungstenite = "0.29"
+tungstenite = "0.29.0"
+uuid = { workspace = true }
