@@ -12,7 +12,7 @@ use sinkron_common::db::{DbConnection, DbConnectionManager};
 use crate::email::{EmailSender, SendEmailProps};
 use crate::error::{RequestError, internal_error};
 use crate::models;
-use crate::models::{AuthToken, Otp, User};
+use crate::models::{AuthToken, User};
 use crate::schema;
 
 const OTP_MAX_ATTEMPTS: i16 = 3;
@@ -29,6 +29,12 @@ pub struct VerifyOtp {
 pub struct VerifyOtpResponse {
     token: String,
     user: UserProfile,
+}
+
+#[derive(Serialize)]
+pub struct IssueOtpResponse {
+    pub id: Uuid,
+    pub email: String,
 }
 
 #[derive(Serialize)]
@@ -62,7 +68,10 @@ impl AuthController {
         Self { db, email_sender }
     }
 
-    pub async fn issue_otp(&self, email: String) -> Result<Otp, RequestError> {
+    pub async fn issue_otp(
+        &self,
+        email: String,
+    ) -> Result<IssueOtpResponse, RequestError> {
         if !validate_email(&email) {
             return Err(RequestError::bad_request("Invalid email address"));
         }
@@ -103,7 +112,10 @@ impl AuthController {
             .await
             .map_err(internal_error)?;
 
-        Ok(otp)
+        Ok(IssueOtpResponse {
+            id: otp.id,
+            email: otp.email,
+        })
     }
 
     pub async fn verify_otp(

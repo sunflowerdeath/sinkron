@@ -13,6 +13,7 @@ diesel-async = { workspace = true }
 diesel_migrations = { workspace = true } 
 env_logger = "0.11.11"
 log = { workspace = true }
+reqwest = { workspace = true }
 sinkron-common = { path = "../sinkron-common" }
 serde = { workspace = true } 
 serde_json = { workspace = true } 

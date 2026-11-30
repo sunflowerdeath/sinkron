@@ -60,7 +60,7 @@ impl PhotonApi {
     }
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Deserialize)]
 struct IssueOtp {
     email: String,
 }

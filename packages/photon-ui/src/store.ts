@@ -118,7 +118,7 @@ class AppStore {
 
         autorun(() => {
             const json = JSON.stringify(toJS(this.user))
-            localStorage.setItem("photon-user", json)
+            localStorage.setItem(USER_KEY, json)
         })
     }
 
