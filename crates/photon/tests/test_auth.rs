@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-const PHOTON_URL: &'static str = "http://localhost:80";
+const PHOTON_URL: &'static str = "http://localhost:80/api/";
 
 async fn send_api_reqwest<T: Into<Body>>(
     url: &str,
@@ -38,7 +38,7 @@ async fn test_auth() {
     // Issue an OTP
     let email = "test@test.ru";
     let payload = json!({ "email": email }).to_string();
-    let res = send_api_reqwest("/auth/issue_otp", None, payload).await;
+    let res = send_api_reqwest("auth/issue_otp", None, payload).await;
     assert!(res.status().is_success());
     let otp = res.json::<Otp>().await.expect("Couldn't parse response");
     assert_eq!(otp.email, email);
@@ -50,26 +50,35 @@ async fn test_auth() {
         "client_string": "test"
     })
     .to_string();
-    let res = send_api_reqwest("/auth/verify_otp", None, payload).await;
+    let res = send_api_reqwest("auth/verify_otp", None, payload).await;
     assert!(!res.status().is_success());
-    // error should be BadRequest
+    // TODO check error should be BadRequest
 
-    // accepts valid code & returns user & collection
+    let url = "".to_string() + PHOTON_URL + "__testing__/last_otp";
+    let last_otp_res = Client::new()
+        .get(url)
+        .send()
+        .await
+        .expect("Couldn't send reqwest");
+    assert!(last_otp_res.status().is_success());
+    let last_otp = last_otp_res.text().await.expect("Couldn't get last otp");
+
+    // Valid password should return auth token & user profile
     let payload = json!({
         "id": otp.id,
-        "password": Uuid::new_v4().to_string(), // TODO valid code??
+        "password": last_otp,
         "client_string": "test"
     })
     .to_string();
-    let res = send_api_reqwest("/auth/verify_otp", None, payload).await;
+    let res = send_api_reqwest("auth/verify_otp", None, payload).await;
     assert!(res.status().is_success());
-    // get token
+    // TODO get token & user id
 
-    // get_profile with invalid token fails
+    // TODO get_profile with invalid token fails
 
-    // get_profile with valid token return profile
+    // TODO get_profile with valid token return profile
 
-    // sinkron_auth with invalid token
+    // TODO sinkron_auth with invalid token
 
-    // sinkron_auth with valid token
+    // TODO sinkron_auth with valid token
 }

@@ -1,4 +1,3 @@
-use axum::debug_handler;
 use axum::http::HeaderValue;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
@@ -45,6 +44,14 @@ impl PhotonApi {
             .route("/auth/verify_otp", post(verify_otp))
             .with_state(self.controller.clone());
 
+        let testing_router: Router = if cfg!(feature = "testing") {
+            Router::new()
+                .route("/last_otp", get(last_otp))
+                .with_state(self.controller.clone())
+        } else {
+            Router::new()
+        };
+
         let protected_router = Router::new()
             .route("/profile", get(get_profile))
             .layer(middleware::from_fn_with_state(
@@ -56,6 +63,7 @@ impl PhotonApi {
         Router::new()
             .merge(public_router)
             .merge(protected_router)
+            .nest("/__testing__", testing_router)
             .layer(cors)
     }
 }
@@ -71,10 +79,21 @@ struct Id {
 }
 
 async fn root() -> &'static str {
-    "Photon api"
+    if cfg!(feature = "testing") {
+        "Photon api, testing enabled"
+    } else {
+        "Photon api, testing disabled"
+    }
 }
 
-#[debug_handler]
+async fn last_otp(State(controller): State<Arc<PhotonController>>) -> Response {
+    let res = controller.auth.last_otp().await;
+    match res {
+        Ok(code) => (StatusCode::OK, code).into_response(),
+        Err(err) => err_response(err),
+    }
+}
+
 async fn issue_otp(
     State(controller): State<Arc<PhotonController>>,
     Json(payload): Json<IssueOtp>,

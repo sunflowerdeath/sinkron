@@ -108,6 +108,8 @@ services:
         build:
           context: ../..
           dockerfile: photon.Dockerfile
+          args:
+              - ENV=dev
         environment:
             PHOTON_CONFIG: >
                 {

@@ -68,6 +68,21 @@ impl AuthController {
         Self { db, email_sender }
     }
 
+    // For testing only
+    pub async fn last_otp(&self) -> Result<String, RequestError> {
+        let mut conn = self.db.get().await.map_err(internal_error)?;
+        let otp = schema::otps::table
+            .order(schema::otps::created_at.desc())
+            .select(models::Otp::as_select())
+            .first(&mut conn)
+            .await
+            .map_err(|err| match err {
+                diesel::NotFound => RequestError::not_found("Code not found."),
+                err => RequestError::internal(&err.to_string()),
+            })?;
+        Ok(otp.code)
+    }
+
     pub async fn issue_otp(
         &self,
         email: String,

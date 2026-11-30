@@ -3,6 +3,10 @@ name = "photon"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = []
+testing = []
+
 [dependencies]
 async-trait = "0.1.91"
 axum = { workspace = true }
