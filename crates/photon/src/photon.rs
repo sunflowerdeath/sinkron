@@ -18,12 +18,19 @@ fn default_port() -> u32 {
 }
 
 #[derive(Clone, Deserialize)]
+pub struct SinkronConfig {
+    pub url: String,
+    pub token: String,
+}
+
+#[derive(Clone, Deserialize)]
 pub struct PhotonConfig {
     #[serde(default = "default_host")]
     pub host: String,
     #[serde(default = "default_port")]
     pub port: u32,
     pub db: DbConfig,
+    pub sinkron: SinkronConfig,
 }
 
 pub struct Photon {

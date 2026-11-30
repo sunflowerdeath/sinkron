@@ -28,6 +28,10 @@ class AuthStore {
         this.api = new Api({
             baseUrl: env.urls.api,
             getToken: () => this.authToken,
+            onAuthFailed: () => {
+                console.log("Auth failed, logout")
+                this.logout()
+            },
         })
 
         if (this.authToken !== undefined) {
@@ -130,10 +134,9 @@ class AppStore {
             if (!fetchUserRes.isOk) {
                 this.logger.error(
                     { error: fetchUserRes.error },
-                    "Couldn't fetch user, will retry",
+                    "Couldn't fetch user",
                 )
                 retry()
-                // TODO handle auth error - logout
                 return
             }
             this.updateUser(fetchUserRes.value)
@@ -146,10 +149,13 @@ class AppStore {
         this.user = user
     }
 
-    dispose() {}
-
     logout() {
         this.authStore.logout()
+    }
+
+    dispose() {
+        this.stopFetchUser?.()
+        this.stopFetchUser = undefined
     }
 }
 

@@ -24,7 +24,7 @@ type ApiError =
 export type ApiProps = {
     baseUrl?: string
     getToken: () => string | undefined
-    unauthorizedCallback?: () => void
+    onAuthFailed?: () => void
 }
 
 export type FetchParams = {
@@ -38,7 +38,7 @@ export type FetchParams = {
 class Api {
     baseUrl = ""
     getToken!: () => string | undefined
-    unauthorizedCallback?: () => void
+    onAuthFailed?: () => void
 
     constructor(props: ApiProps) {
         Object.assign(this, props)
@@ -49,7 +49,7 @@ class Api {
     ): Promise<ResultType<T, ApiError>> {
         const { url, headers, body, method } = params
 
-        const reqHeaders = {
+        const reqHeaders: { [key: string]: string } = {
             ...headers,
             "content-type": "application/json",
         }
@@ -66,10 +66,13 @@ class Api {
                 const parseRes = await parseResponseAsJson(res.error.response)
                 if (!parseRes.isOk) return parseRes
                 if (isApiErrorResponse(parseRes.value)) {
-                    // TODO handle auth error
+                    const error = parseRes.value.error
+                    if (error.code === "auth_failed") {
+                        this.onAuthFailed?.()
+                    }
                     return Result.err({
                         kind: "response_api_error",
-                        ...parseRes.value.error,
+                        ...error,
                     })
                 } else {
                     // original response error

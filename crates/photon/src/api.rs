@@ -5,9 +5,10 @@ use tower_http::cors::{Any, CorsLayer};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Request, State},
+    extract::{Path, Request, State},
+    http::StatusCode,
     middleware,
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -39,6 +40,7 @@ impl PhotonApi {
 
         let public_router = Router::new()
             .route("/", get(root))
+            .route("/sinkron_auth/{token}", post(sinkron_auth))
             .route("/auth/issue_otp", post(issue_otp))
             .route("/auth/verify_otp", post(verify_otp))
             .with_state(self.controller.clone());
@@ -92,6 +94,17 @@ async fn verify_otp(
 #[derive(Clone)]
 struct CurrentUser {
     user_id: Uuid,
+}
+
+async fn sinkron_auth(
+    State(controller): State<Arc<PhotonController>>,
+    Path(token): Path<String>,
+) -> Response {
+    let res = controller.auth.check_auth_token(token).await;
+    match res {
+        Ok(user_id) => (StatusCode::OK, user_id.to_string()).into_response(),
+        Err(err) => (StatusCode::UNAUTHORIZED, err.message).into_response(),
+    }
 }
 
 async fn check_auth_token(

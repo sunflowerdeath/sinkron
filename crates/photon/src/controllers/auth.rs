@@ -226,21 +226,24 @@ impl AuthController {
         &self,
         token: String,
     ) -> Result<Uuid, RequestError> {
-        // TODO validate token is UUID or smth
         // TODO check stuff like expired etc
 
-        // let Ok(token_uuid) = Uuid::parse_str(&token) else {
-            // return Err(RequestError::auth_failed("Invalid auth token"));
-        // };
-        Ok(Uuid::new_v4())
+        let Ok(token_uuid) = Uuid::parse_str(&token) else {
+            return Err(RequestError::auth_failed("Invalid auth token"));
+        };
 
-        // let mut conn = self.db.get().await.map_err(internal_error)?;
-        // let token = schema::auth_tokens::table
-            // .filter(schema::auth_tokens::token.eq(token_uuid))
-            // .first::<AuthToken>(&mut conn)
-            // .await
-            // .map_err(internal_error)?;
-        // Ok(token.user_id)
+        let mut conn = self.db.get().await.map_err(internal_error)?;
+        let token = schema::auth_tokens::table
+            .filter(schema::auth_tokens::token.eq(token_uuid))
+            .first::<AuthToken>(&mut conn)
+            .await
+            .map_err(|err| match err {
+                diesel::NotFound => {
+                    RequestError::auth_failed("Invalid auth token.")
+                }
+                err => RequestError::internal(&err.to_string()),
+            })?;
+        Ok(token.user_id)
     }
 
     // Helpers
