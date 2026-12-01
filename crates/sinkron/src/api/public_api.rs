@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
-use axum::{
-    Json, Router,
-    body::Bytes,
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
-    extract::{DefaultBodyLimit, Query, Request, State},
-    middleware,
-    response::Response,
-    routing::{any, post},
-};
+use axum::body::Bytes;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Query, Request, State};
+use axum::http::HeaderValue;
+use axum::response::Response;
+use axum::routing::{any, post};
+use axum::{Json, Router, middleware};
 use log::debug;
 use serde::Deserialize;
+use tower_http::cors::{Any, CorsLayer};
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::protocol::{ServerMessage, serialize_with_channel_prefix};
@@ -48,6 +47,13 @@ impl SinkronPublicApi {
     }
 
     pub fn router(&self) -> Router {
+        let cors = CorsLayer::new()
+            .allow_origin(
+                "http://localhost:1337".parse::<HeaderValue>().unwrap(),
+            )
+            .allow_methods(Any)
+            .allow_headers(Any);
+
         let files_routes = Router::new()
             .route("/init_file_upload", post(init_file_upload))
             .route(
@@ -61,9 +67,11 @@ impl SinkronPublicApi {
                 header_auth_middleware,
             ))
             .with_state(self.clone());
+
         Router::new()
             .route("/sync", any(sync_handler))
             .nest("/files", files_routes)
+            .layer(cors)
             .with_state(self.clone())
     }
 

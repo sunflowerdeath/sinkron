@@ -19,6 +19,7 @@ class BlobFileSource implements FileSource {
         }
 
         let chunks = Math.ceil(this.file.size / CHUNK_SIZE)
+        console.log("CHUNK", chunks, chunk)
         if (chunk > chunks) return null
 
         let start = (chunk - 1) * CHUNK_SIZE

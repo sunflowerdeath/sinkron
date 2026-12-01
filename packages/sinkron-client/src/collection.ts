@@ -64,6 +64,7 @@ class ItemFile {
     queue: UploadQueue
 
     get status(): ItemFileStatus {
+        console.log("GET STATUS")
         return this.isCreated
             ? { kind: "created" }
             : this.queue.getStatus(this.props.id) || { kind: "pending" }
@@ -165,8 +166,8 @@ class Item<T> {
         this.extractData = extractData
 
         makeObservable(this, {
-            remote: observableShallow,
-            local: observableShallow,
+            remote: observable,
+            local: observable,
             state: observable,
             setState: action,
             createdAt: observableRef,
@@ -419,6 +420,7 @@ class SinkronCollection<T> {
                     { id: item.id, fileId: props.id },
                     "Acknowledged creation of the local file",
                 )
+                console.log("SET IS CREATED")
                 localFile.isCreated = true
                 remote.files.set(localFile.props.id, localFile)
             } else {

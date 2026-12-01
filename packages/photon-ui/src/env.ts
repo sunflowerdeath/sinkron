@@ -10,7 +10,7 @@ type Urls = {
 const devUrls: Urls = {
     front: location.origin,
     sinkronWs: `ws://${window.location.hostname}:3333/sync`,
-    sinkronApi: `http://${window.location.hostname}:3333/api`,
+    sinkronApi: `http://${window.location.hostname}:3333`,
     photonApi: `http://${window.location.hostname}:80`,
 }
 
@@ -20,14 +20,14 @@ const tauriHost = "10.0.2.2"
 const tauriUrls: Urls = {
     front: location.origin,
     sinkronWs: `ws://${tauriHost}:3333/sync`,
-    sinkronApi: `http://${tauriHost}:3333/api`,
+    sinkronApi: `http://${tauriHost}:3333`,
     photonApi: `http://${tauriHost}:80`,
 }
 
 const prodUrls: Urls = {
     front: `https://${domain}`,
     sinkronWs: `wss://sinkron.${domain}/sync`,
-    sinkronApi: `https://sinkron.${domain}/api`,
+    sinkronApi: `https://sinkron.${domain}`,
     photonApi: `https://api.${domain}`,
 }
 

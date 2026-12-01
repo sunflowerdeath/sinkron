@@ -1,15 +1,11 @@
-use axum::http::HeaderValue;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 
-use axum::{
-    Extension, Json, Router,
-    extract::{Path, Request, State},
-    http::StatusCode,
-    middleware,
-    response::{IntoResponse, Response},
-    routing::{get, post},
-};
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
 use sinkron_common::api_helpers::{
     err_response, get_header_value, json_response,

@@ -1,4 +1,9 @@
-import { makeObservable, observable, observableShallow } from "mobx"
+import {
+    makeObservable,
+    observable,
+    observableShallow,
+    observableRef,
+} from "mobx"
 
 import { type ApiError, FileApi } from "./fileApi"
 import { type FileSource, CHUNK_SIZE } from "./fileSource"
@@ -51,8 +56,27 @@ export type AddFileProps = {
     onComplete: (status: UploadStatus) => void
 }
 
-type UploadQueueItem = AddFileProps & {
+class UploadQueueItem {
+    id: string
+    colId: string
+    size: number
+    source: FileSource
+    onComplete: (status: UploadStatus) => void
     status: UploadStatus
+
+    constructor(props: AddFileProps) {
+        const { id, colId, size, source, onComplete } = props
+        this.id = id
+        this.colId = colId
+        this.size = size
+        this.source = source
+        this.onComplete = onComplete
+        this.status = { ...INITIAL_STATUS }
+
+        makeObservable(this, {
+            status: observableRef,
+        })
+    }
 }
 
 class UploadQueue {
@@ -87,10 +111,7 @@ class UploadQueue {
         // Already added
         if (this.items.has(props.id)) return
 
-        const item: UploadQueueItem = {
-            ...props,
-            status: INITIAL_STATUS,
-        }
+        const item = new UploadQueueItem(props)
         this.items.set(props.id, item)
         this.pendingItems.push(item)
 

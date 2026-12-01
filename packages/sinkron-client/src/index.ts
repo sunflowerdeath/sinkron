@@ -1,9 +1,16 @@
 import { makeObservable, observable, action } from "mobx"
 import pino, { Logger } from "pino"
 
-import { type ExtractData, SinkronCollection } from "./collection"
+import {
+    type ExtractData,
+    type ItemState,
+    SinkronCollection,
+    Item,
+    ItemFile,
+} from "./collection"
 import type { CollectionStore } from "./collectionStore"
 import { FileApi } from "./fileApi"
+import { BlobFileSource } from "./fileSource"
 import { Heartbeat } from "./heartbeat"
 import type { ServerMessage, ClientMessage, HeartbeatMessage } from "./protocol"
 import { Transport, WebSocketTransport } from "./transport"
@@ -267,4 +274,11 @@ class SinkronClient {
     }
 }
 
-export { SinkronClient, SinkronCollection }
+export {
+    SinkronClient,
+    SinkronCollection,
+    BlobFileSource,
+    ItemState,
+    Item,
+    ItemFile,
+}
