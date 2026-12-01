@@ -1,5 +1,5 @@
 use reqwest::header::{HeaderMap, HeaderValue};
-use reqwest::{Body, Client, Response};
+use reqwest::{Body, Client, Response, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -74,7 +74,11 @@ async fn test_auth() {
         send_api_reqwest(Method::Post, "auth/verify_otp", None, Some(payload))
             .await;
     assert!(!res.status().is_success());
-    // TODO error should be Unprocessable
+    let val = res.json::<Value>().await.expect("Couldn't parse response");
+    assert_eq!(
+        val["error"]["code"].as_str().expect("Couldn't get code"),
+        "unprocessable_content"
+    );
 
     let url = "".to_string() + PHOTON_URL + "__testing__/last_otp";
     let last_otp_res = Client::new()
@@ -111,7 +115,11 @@ async fn test_auth() {
     )
     .await;
     assert!(!res.status().is_success());
-    // TODO should be auth failed error
+    let val = res.json::<Value>().await.expect("Couldn't parse response");
+    assert_eq!(
+        val["error"]["code"].as_str().expect("Couldn't get code"),
+        "auth_failed"
+    );
 
     // get profile with valid token should return profile
     let res =
@@ -130,8 +138,7 @@ async fn test_auth() {
         None,
     )
     .await;
-    assert!(!res.status().is_success());
-    // TODO should be auth_failed
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
     // sinkron_auth with valid token should return user_id
     let res = send_api_reqwest::<String>(
