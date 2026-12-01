@@ -47,6 +47,8 @@ services:
         build:
             context: ../..
             dockerfile: sinkron.Dockerfile
+            args:
+                - ENV=dev
         environment:
             SINKRON_CONFIG: >
                 {
@@ -77,7 +79,7 @@ services:
                         }
                     },
                     "publicApi": {
-                        "authUrl": "http://photon/sinkron_auth/"
+                        "authUrl": "http://photon/api/sinkron_auth/"
                     },
                     "internalApi": {
                         "apiToken": "SINKRON_API_TOKEN"
@@ -87,6 +89,8 @@ services:
         depends_on:
             sinkron_postgres:
                 condition: service_healthy
+        ports:
+            - 3333:80
 
     postgres:
         image: postgres:17-alpine
@@ -106,10 +110,10 @@ services:
 
     photon:
         build:
-          context: ../..
-          dockerfile: photon.Dockerfile
-          args:
-              - ENV=dev
+            context: ../..
+            dockerfile: photon.Dockerfile
+            args:
+                - ENV=dev
         environment:
             PHOTON_CONFIG: >
                 {

@@ -9,15 +9,15 @@
         "isolatedModules": true,
         "skipLibCheck": true,
 
+        "rootDir": "./src",
         "declaration": true,
         "declarationDir": "./lib",
         "emitDeclarationOnly": true,
-        "target": "es2015",
-        "outDir": "build",
 
         "noImplicitAny": true,
         "noImplicitReturns": true,
         "noImplicitThis": true
     },
-    "include": ["src/**/*.ts*"]
+    "include": ["src/**/*.ts*"],
+    "exclude": ["src/tests"]
 }

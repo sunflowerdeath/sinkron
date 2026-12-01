@@ -24,6 +24,7 @@
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
         "react-use": "^17.6.1",
+        "sinkron-client": "workspace:*",
         "wouter": "^3.10.0"
     },
     "devDependencies": {
@@ -34,12 +35,5 @@
         "@types/node": "^26.1.1",
         "@types/react": "^19.2.17",
         "@types/react-dom": "^19.2.3"
-    },
-    "devEngines": {
-        "packageManager": {
-            "name": "pnpm",
-            "version": "11.17.0",
-            "onFail": "download"
-        }
     }
 }

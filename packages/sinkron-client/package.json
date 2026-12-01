@@ -6,10 +6,14 @@
     "license": "Unlicense",
     "author": "sunflowerdeath",
     "type": "module",
+    "main": "build/main.mjs",
+    "types": "lib/index.d.ts",
     "scripts": {
+        "build": "tsc && NODE_ENV=production rspack --config rspack.config.ts",
         "test": "sh ./test.sh"
     },
     "dependencies": {
+        "@types/node": "^26.6.11",
         "date-fns": "^4.4.0",
         "js-base64": "^3.9.4",
         "lodash-es": "^4.18.1",
@@ -31,12 +35,5 @@
         "tsrs": "7.1.0-beta.tsrs5",
         "webpack-node-externals": "^3.0.0",
         "ws": "^8.21.3"
-    },
-    "devEngines": {
-        "packageManager": {
-            "name": "pnpm",
-            "version": "^11.17.0",
-            "onFail": "download"
-        }
     }
 }

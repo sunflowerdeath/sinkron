@@ -21,7 +21,7 @@ type SinkronClientProps = {
     webSocketImpl?: typeof WebSocket
 }
 
-type SinkronCollectionProps<T> = {
+export type SinkronCollectionProps<T> = {
     col: string
     errorHandler?: (msg: ServerMessage) => void
     extractData?: ExtractData<T>
@@ -267,4 +267,4 @@ class SinkronClient {
     }
 }
 
-export { SinkronClient }
+export { SinkronClient, SinkronCollection }

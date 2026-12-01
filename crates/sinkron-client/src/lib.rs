@@ -1,3 +1,4 @@
+use std::fmt;
 use reqwest::Response;
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -17,6 +18,25 @@ pub enum ClientError {
     // Sinkron error response
     Sinkron(SinkronError),
 }
+
+impl fmt::Display for ClientError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ClientError::Request(message) => {
+                write!(f, "Request error: {}", message)
+            },
+            ClientError::Json(message) => {
+                write!(f, "Json error: {}", message)
+            },
+            ClientError::Sinkron(err) => {
+                write!(f, "Response error: {}", err)
+            },
+        }
+    }
+}
+
+impl std::error::Error for ClientError {}
+
 
 #[derive(Deserialize)]
 struct SinkronErrorResponse {

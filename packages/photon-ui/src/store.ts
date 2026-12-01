@@ -1,5 +1,6 @@
 import { makeObservable, autorun, toJS } from "mobx"
 import { pino, Logger } from "pino"
+import { SinkronClient, SinkronCollection } from "sinkron-client"
 
 import { Api } from "./api"
 import { User, Otp } from "./entities"
@@ -26,7 +27,7 @@ class AuthStore {
         this.authToken = localStorage.getItem(AUTH_TOKEN_KEY) || undefined
 
         this.api = new Api({
-            baseUrl: env.urls.api,
+            baseUrl: env.urls.photonApi,
             getToken: () => this.authToken,
             onAuthFailed: () => {
                 console.log("Auth failed, logout")
@@ -101,6 +102,9 @@ class AppStore {
     api: Api
     logger: Logger<string>
 
+    client: SinkronClient
+    collection: SinkronCollection<void>
+
     userIsFetched = false
     stopFetchUser?: () => void
 
@@ -111,6 +115,15 @@ class AppStore {
         this.user = user
 
         this.logger = pino({ level: "debug" })
+
+        this.client = new SinkronClient({
+            wsUrl: env.urls.sinkronWs,
+            apiUrl: env.urls.sinkronApi,
+            authToken: authStore.authToken!,
+        })
+        this.collection = this.client.collection({
+            col: `users/${this.user.id}`,
+        })
 
         makeObservable(this, {
             user: true,

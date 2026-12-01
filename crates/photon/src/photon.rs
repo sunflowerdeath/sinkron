@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::Router;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 use serde::Deserialize;
+use sinkron_client::SinkronClient;
 use sinkron_common::db::{DbConfig, DbConnectionManager};
 
 use crate::api::PhotonApi;
@@ -43,7 +44,12 @@ pub struct Photon {
 impl Photon {
     pub fn new(config: PhotonConfig) -> Self {
         let db = DbConnectionManager::new(config.db.clone());
-        let controller = Arc::new(PhotonController::new(db.clone()));
+        let sinkron_client = Arc::new(SinkronClient::new(
+            config.sinkron.url.clone(),
+            config.sinkron.token.clone(),
+        ));
+        let controller =
+            Arc::new(PhotonController::new(db.clone(), sinkron_client));
         let api = PhotonApi::new(controller.clone());
 
         Self {

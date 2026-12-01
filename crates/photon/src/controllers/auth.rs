@@ -5,9 +5,11 @@ use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-
+use sinkron_client::SinkronClient;
 use sinkron_common::db::{DbConnection, DbConnectionManager};
+use sinkron_common::permissions::{Permissions, Role};
+use sinkron_common::types::CreateCollection;
+use uuid::Uuid;
 
 use crate::email::{EmailSender, SendEmailProps};
 use crate::error::{RequestError, internal_error};
@@ -58,14 +60,20 @@ fn validate_email(email: &str) -> bool {
 pub struct AuthController {
     db: DbConnectionManager,
     email_sender: Arc<dyn EmailSender>,
+    sinkron_client: Arc<SinkronClient>,
 }
 
 impl AuthController {
     pub fn new(
         db: DbConnectionManager,
         email_sender: Arc<dyn EmailSender>,
+        sinkron_client: Arc<SinkronClient>,
     ) -> Self {
-        Self { db, email_sender }
+        Self {
+            db,
+            email_sender,
+            sinkron_client,
+        }
     }
 
     // For testing only
@@ -326,8 +334,31 @@ impl AuthController {
             ));
         }
 
+        let user_id = Uuid::new_v4();
+
+        let col = "users/".to_string() + &user_id.to_string();
+        let user_role = Role::User {
+            id: user_id.to_string(),
+        };
+        let permissions = Permissions {
+            read: vec![user_role.clone()],
+            create: vec![user_role.clone()],
+            update: vec![user_role.clone()],
+            delete: vec![user_role],
+        };
+        self.sinkron_client
+            .create_collection(CreateCollection {
+                id: col,
+                is_ref: false,
+                // TODO adjust later
+                storage_limit: 100 * 1024 * 1024, // 100Mb
+                permissions: permissions.to_string(),
+            })
+            .await
+            .map_err(internal_error)?;
+
         let new_user = models::NewUser {
-            id: Uuid::new_v4(),
+            id: user_id,
             email,
             picture: "{}".to_string(),
         };

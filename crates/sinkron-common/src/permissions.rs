@@ -9,7 +9,7 @@ pub enum Action {
     Delete,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 #[serde(tag = "kind")]
 pub enum Role {

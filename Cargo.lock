@@ -2222,6 +2222,7 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
+ "sinkron-client",
  "sinkron-common",
  "tokio",
  "tower-http 0.7.1",
