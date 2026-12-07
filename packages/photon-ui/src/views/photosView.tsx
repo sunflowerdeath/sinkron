@@ -3,51 +3,33 @@ import { observer } from "mobx-react-lite"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { BlobFileSource, Item, ItemState, ItemFile } from "sinkron-client"
 
+import { env } from "../env"
 import { AppStore } from "../store"
-import { Button } from "../ui"
-
-type PhotosViewProps = {
-    store: AppStore
-}
 
 const SUPPORTED_TYPES = ["image/png", "image/jpeg"]
 
-const itemStateMap: Record<ItemState, string> = {
-    1: "Changed",
-    2: "ChangesSent",
-    3: "Synchronized",
-    4: "Error",
-}
-
-const File = observer(({ file }: { file: ItemFile }) => {
-    return (
-        <div>
-            id: {file.props.id}
-            <br />
-            size: {file.props.size}
-            <br />
-            isCreated: {file.isCreated ? "1" : "0"}
-            <br />
-            status: {JSON.stringify(file.status)}
-        </div>
-    )
-})
-
 type PhotoProps = {
+    col: string
     item: Item<void>
     size: number
     onDelete: () => void
 }
 
 const Photo = observer((props: PhotoProps) => {
-    const { item, size, onDelete } = props
+    const { col, item, size, onDelete } = props
 
-    const file = item.local.files.values().next().value!
+    const file = item.local!.files.values().next().value!
 
-    const url = useMemo(
-        () => (file.source ? URL.createObjectURL(file.source.file) : null),
-        [file],
-    )
+    const url = useMemo(() => {
+        if (file.source) {
+            return URL.createObjectURL(file.source.file)
+        } else {
+            return (
+                env.urls.sinkronApi +
+                `/files/get_file?col_id=${col}&file_id=${file.props.id}`
+            )
+        }
+    }, [file])
 
     let color = "#666"
     if (file.status.kind === "created") {
@@ -96,6 +78,10 @@ const calcColumnWidth = (containerWidth: number) => {
     let columns = Math.ceil((containerWidth + gap) / (minWidth + gap))
     columns = Math.max(Math.min(columns, maxColumns), minColumns)
     return (containerWidth - (columns - 1) * gap) / columns
+}
+
+type PhotosViewProps = {
+    store: AppStore
 }
 
 const PhotosView = observer((props: PhotosViewProps) => {
@@ -166,6 +152,7 @@ const PhotosView = observer((props: PhotosViewProps) => {
         Array.from(store.collection.items.values()).map((item) => {
             return item.local === null ? null : (
                 <Photo
+                    col={store.collection.col}
                     key={item.id}
                     item={item}
                     size={width}

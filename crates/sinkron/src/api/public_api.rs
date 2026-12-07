@@ -1,12 +1,18 @@
 use std::sync::Arc;
 
-use axum::body::Bytes;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{DefaultBodyLimit, Query, Request, State};
-use axum::http::HeaderValue;
-use axum::response::Response;
-use axum::routing::{any, post};
-use axum::{Json, Router, middleware};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{
+        DefaultBodyLimit, Query, Request, State,
+        ws::{Message, WebSocket, WebSocketUpgrade},
+    },
+    http::HeaderValue,
+    middleware,
+    response::Response,
+    routing::{any, get, post},
+};
+use axum_extra::extract::cookie::CookieJar;
 use log::debug;
 use serde::Deserialize;
 use tower_http::cors::{Any, CorsLayer};
@@ -23,7 +29,7 @@ use crate::api::helpers::{
 use crate::config::PublicApiConfig;
 use crate::controllers::SinkronControllers;
 use crate::controllers::files::{
-    CHUNK_SIZE, GetFileChunk, InitFileUpload, UploadFileChunk,
+    CHUNK_SIZE, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
 };
 
 #[derive(Clone)]
@@ -62,9 +68,10 @@ impl SinkronPublicApi {
                     .layer(DefaultBodyLimit::max(CHUNK_SIZE as usize)),
             )
             .route("/get_file_chunk", post(get_file_chunk))
+            .route("/get_file", get(get_file))
             .layer(middleware::from_fn_with_state(
                 self.clone(),
-                header_auth_middleware,
+                auth_middleware,
             ))
             .with_state(self.clone());
 
@@ -126,19 +133,27 @@ impl SinkronPublicApi {
     }
 }
 
-async fn header_auth_middleware(
+async fn auth_middleware(
     State(state): State<SinkronPublicApi>,
-    req: Request,
+    mut req: Request,
     next: middleware::Next,
 ) -> Response {
-    let Some(header) = get_header_value(&req, "x-sinkron-auth-token") else {
-        return err_response(SinkronError::auth_failed(
-            "Invalid user authorization token",
-        ));
-    };
-    match state.auth(&header).await {
+    let token =
+        if let Some(header) = get_header_value(&req, "x-sinkron-auth-token") {
+            header
+        } else if let cookies = CookieJar::from_headers(req.headers())
+            && let Some(cookie) = cookies.get("sinkron-auth-token")
+        {
+            cookie.value().to_string()
+        } else {
+            return err_response(SinkronError::auth_failed(
+                "Not provided authorization token",
+            ));
+        };
+
+    match state.auth(&token).await {
         Ok(user_id) => {
-            // TODO req.extensions_mut().insert(user);
+            req.extensions_mut().insert(user_id);
             next.run(req).await
         }
         Err(error) => err_response(error),
@@ -183,5 +198,14 @@ async fn get_file_chunk(
 ) -> Response {
     // TODO check user permissions in collection
     let res = state.controller.files.get_file_chunk(payload).await;
+    bin_response(res)
+}
+
+async fn get_file(
+    State(state): State<SinkronPublicApi>,
+    Query(payload): Query<GetFile>,
+) -> Response {
+    // TODO check user permissions in collection
+    let res = state.controller.files.get_file(payload).await;
     bin_response(res)
 }

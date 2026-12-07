@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 async-trait = "0.1.89"
 axum = { workspace = true, features = ["ws"] }
+axum-extra = { version = "0.12.6", features = ["cookie"] }
 base64 = "0.22.1"
 bytes = "1.11.1"
 chrono = { workspace = true }
@@ -18,7 +19,11 @@ log = { workspace = true }
 loro = { workspace = true }
 lru = "0.16.3"
 reqwest = { workspace = true } 
-rust-s3 = { version = "0.37.2", default-features = false, features = ["fail-on-err", "tokio-rustls-tls"] }
+rust-s3 = {
+    version = "0.37.2",
+    default-features = false,
+    features = ["fail-on-err", "tokio-rustls-tls"]
+}
 serde = { workspace = true }
 serde_json = { workspace = true }
 sinkron-common = { path = "../sinkron-common" }

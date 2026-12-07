@@ -64,7 +64,6 @@ class ItemFile {
     queue: UploadQueue
 
     get status(): ItemFileStatus {
-        console.log("GET STATUS")
         return this.isCreated
             ? { kind: "created" }
             : this.queue.getStatus(this.props.id) || { kind: "pending" }

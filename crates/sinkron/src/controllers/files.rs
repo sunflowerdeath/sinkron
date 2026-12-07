@@ -83,6 +83,13 @@ pub struct GetFileChunk {
 
 // no camel case, because it is used as Query in url
 #[derive(Deserialize)]
+pub struct GetFile {
+    col_id: String,
+    file_id: Uuid,
+}
+
+// no camel case, because it is used as Query in url
+#[derive(Deserialize)]
 pub struct UploadFileChunk {
     file_id: Uuid,
     col_id: String,
@@ -240,6 +247,23 @@ impl FilesController {
         Ok(())
     }
 
+    async fn find_file_entity(
+        &self,
+        conn: &mut DbConnection,
+        col_id: &str,
+        file_id: Uuid,
+    ) -> Result<models::File, SinkronError> {
+        schema::files::table
+            .find(file_id)
+            .filter(schema::files::col_id.eq(col_id))
+            .first::<models::File>(conn)
+            .await
+            .map_err(|err| match err {
+                diesel::NotFound => SinkronError::not_found("File not found"),
+                err => SinkronError::internal(&err.to_string()),
+            })
+    }
+
     pub async fn get_file_chunk(
         &self,
         props: GetFileChunk,
@@ -249,30 +273,31 @@ impl FilesController {
             file_id,
             chunk_number,
         } = props;
-
         let mut conn = self.connect().await?;
-
-        // find file entity
-        let file = schema::files::table
-            .find(&file_id)
-            .filter(schema::files::col_id.eq(&col_id))
-            .first::<models::File>(&mut conn)
-            .await
-            .map_err(|err| match err {
-                diesel::NotFound => SinkronError::not_found("File not found"),
-                err => SinkronError::internal(&err.to_string()),
-            })?;
-
-        // check chunk number
+        let file = self.find_file_entity(&mut conn, &col_id, file_id).await?;
         let chunks_count = calc_chunks_count(file.size as u64);
         if chunk_number == 0 || chunk_number > chunks_count {
             return Err(SinkronError::unprocessable("Invalid chunk number"));
         }
-
-        // get file chunk via storage provider
         self.storage_adapter
             .get_file_chunk(file_id, chunk_number)
             .await
+    }
+
+    pub async fn get_file(
+        &self,
+        props: GetFile,
+    ) -> Result<Bytes, SinkronError> {
+        let GetFile { col_id, file_id } = props;
+        let mut conn = self.connect().await?;
+        let file = self.find_file_entity(&mut conn, &col_id, file_id).await?;
+        let chunks_count = calc_chunks_count(file.size as u64);
+        if chunks_count > 1 {
+            return Err(SinkronError::unprocessable(
+                "Method allows only files with 1 chunk",
+            ));
+        }
+        self.storage_adapter.get_file_chunk(file_id, 1).await
     }
 
     pub async fn create_files(

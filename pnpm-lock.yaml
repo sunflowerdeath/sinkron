@@ -228,6 +228,9 @@ importers:
       '@material-design-icons/svg':
         specifier: ^0.14.15
         version: 0.14.15
+      js-cookie:
+        specifier: ^3.0.8
+        version: 3.0.8
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
@@ -274,6 +277,9 @@ importers:
       '@rspack/dev-server':
         specifier: ^2.1.0
         version: 2.2.3(@rspack/core@2.3.4)
+      '@types/js-cookie':
+        specifier: ^3.0.6
+        version: 3.0.6
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12

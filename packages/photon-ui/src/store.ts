@@ -1,3 +1,4 @@
+import Cookies from "js-cookie"
 import { makeObservable, autorun, toJS } from "mobx"
 import { pino, Logger } from "pino"
 import { SinkronClient, SinkronCollection } from "sinkron-client"
@@ -17,6 +18,8 @@ type AuthStoreProps = {}
 // Local storage key names
 const AUTH_TOKEN_KEY = "photon_auth_token"
 const USER_KEY = "photon_user"
+
+const AUTH_COOKIE = "sinkron-auth-token"
 
 class AuthStore {
     authToken?: string
@@ -49,6 +52,15 @@ class AuthStore {
 
         makeObservable(this, {
             appStore: true,
+            authToken: true,
+        })
+
+        autorun(() => {
+            if (this.authToken !== undefined) {
+                Cookies.set(AUTH_COOKIE, this.authToken)
+            } else {
+                Cookies.remove(AUTH_COOKIE)
+            }
         })
     }
 

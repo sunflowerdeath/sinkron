@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
     sinkron_postgres:
         image: postgres:17-alpine
