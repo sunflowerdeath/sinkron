@@ -398,6 +398,13 @@ async fn test_files() {
         })
         .await;
     let doc = res.expect("Couldn't create document");
+    assert!(matches!(
+        doc,
+        Document {
+            files: doc_files,
+            ..
+        } if doc_files[0].id == file_id
+    ));
 
     // get file chunk
     let res = client

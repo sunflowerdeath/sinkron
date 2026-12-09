@@ -95,7 +95,6 @@ impl SinkronClient {
         if res.status().is_success() {
             Ok(res)
         } else {
-            println!("STATUS {}", res.status());
             let err = res.json::<SinkronErrorResponse>().await;
             match err {
                 Ok(err) => Err(ClientError::ServerError(err.error)),
@@ -250,19 +249,16 @@ impl SinkronClient {
         };
         self.send_json_with_empty_response("init_file_upload", init)
             .await?;
-        println!("INITED");
 
         let chunks_count = calc_chunks_count(size);
         for chunk in 1..=chunks_count {
             let start = (chunk as usize - 1) * CHUNK_SIZE as usize;
             let end = std::cmp::min(start + CHUNK_SIZE as usize, size as usize);
-            println!("CHUNK {}, START {}, END {}", chunk, start, end);
             let chunk_data = data.slice(start..end);
             let url = format!(
                 "upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
                 col_id, file_id, chunk
             );
-            println!("URL {}", url);
             self.send_request(&url, Some(chunk_data)).await?;
         }
 
