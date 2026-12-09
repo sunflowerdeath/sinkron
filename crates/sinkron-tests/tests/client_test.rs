@@ -1,5 +1,7 @@
 use base64::prelude::*;
+use bytes::Bytes;
 use loro::{ExportMode, LoroDoc};
+use rand::Rng;
 use uuid::Uuid;
 
 use sinkron_client::{ClientError, SinkronClient};
@@ -7,7 +9,8 @@ use sinkron_common::error::SinkronError;
 use sinkron_common::permissions::Permissions;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
-    DeleteDocument, Document, GetDocument, Group, UpdateDocument, User,
+    DeleteDocument, Document, GetDocument, GetFileChunk, Group, UpdateDocument,
+    User,
 };
 
 const API_URL: &'static str = "http://localhost:3000/api";
@@ -348,4 +351,67 @@ async fn test_groups() {
     // delete group
     let res = client.delete_group("group".to_string()).await;
     assert!(res.is_ok());
+}
+
+#[tokio::test]
+async fn test_files() {
+    let client = SinkronClient::new(API_URL.to_string(), API_TOKEN.to_string());
+
+    let col = Uuid::new_v4().to_string();
+
+    // create collection
+    let res = client
+        .create_collection(CreateCollection {
+            id: col.clone(),
+            is_ref: false,
+            permissions: Permissions::empty().to_string(),
+            storage_limit: 10 * 1024 * 1024, // 10Mb
+        })
+        .await;
+    assert!(res.is_ok());
+
+    let file_size = 1024 * 1024 * 7; // 7 Mb
+    let file_data = {
+        let mut data = vec![0u8; file_size];
+        rand::rng().fill_bytes(&mut data);
+        Bytes::from(data)
+    };
+
+    // upload file
+    let res = client.upload_file(col.clone(), file_data.clone()).await;
+    println!("{:?}", res);
+    assert!(res.is_ok());
+    let file_id = res.expect("Couldn't get file id");
+
+    // create document with file
+    let id = Uuid::new_v4();
+    let loro_doc = new_test_doc();
+    let content = serialize_doc(&loro_doc);
+
+    let res = client
+        .create_document(CreateDocument {
+            id,
+            col: col.clone(),
+            content: content.clone(),
+            files: vec![file_id],
+            permissions: None,
+        })
+        .await;
+    let doc = res.expect("Couldn't create document");
+
+    // get file chunk
+    let res = client
+        .get_file_chunk(GetFileChunk {
+            file_id,
+            col_id: col.clone(),
+            chunk_number: 1,
+        })
+        .await;
+    let chunk_data = res.expect("Couldn't get file chunk");
+    assert!(
+        chunk_data == &file_data.slice(0..5 * 1024 * 1024),
+        "Chunk data doesn't match"
+    );
+
+    // TODO get file (full)
 }

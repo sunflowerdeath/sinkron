@@ -17,3 +17,4 @@ tokio = { workspace = true }
 tokio-tungstenite = "0.29"
 tungstenite = "0.29.0"
 uuid = { workspace = true }
+bytes = "1.12.2"

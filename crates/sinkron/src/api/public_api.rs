@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use uuid::Uuid;
 
 use axum::{
     Json, Router,
@@ -206,7 +205,7 @@ async fn get_file_chunk(
 
 async fn get_file(
     State(state): State<SinkronPublicApi>,
-    Query(payload): Query<GetFileChunk>,
+    Query(payload): Query<GetFile>,
 ) -> Response {
     // TODO check user permissions in collection
     let res = state.controller.files.get_file(payload).await;

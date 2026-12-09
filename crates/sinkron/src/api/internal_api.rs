@@ -2,21 +2,26 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{Request, State},
+    extract::{DefaultBodyLimit, Query, Request, State},
     middleware,
     response::Response,
     routing::post,
 };
+use bytes::Bytes;
 
 use sinkron_common::error::SinkronError;
 use sinkron_common::types::{
     AddRemoveUserToGroup, CreateCollection, CreateDocument, DeleteDocument,
-    GetDocument, Id, UpdateDocument,
+    GetDocument, GetFile, GetFileChunk, Id, InitFileUpload, UpdateDocument,
+    UploadFileChunk,
 };
 
-use crate::api::helpers::{err_response, get_header_value, json_response};
+use crate::api::helpers::{
+    bin_response, err_response, get_header_value, json_response,
+};
 use crate::config::InternalApiConfig;
 use crate::controllers::SinkronControllers;
+use crate::controllers::files::CHUNK_SIZE;
 
 #[derive(Clone)]
 pub struct SinkronApi {
@@ -40,7 +45,6 @@ impl SinkronApi {
             .route("/create_document", post(create_document))
             .route("/update_document", post(update_document))
             .route("/delete_document", post(delete_document))
-
             // Collections
             .route("/create_collection", post(create_collection))
             .route("/get_collection", post(get_collection))
@@ -54,7 +58,6 @@ impl SinkronApi {
             // "/remove_document_from_collection",
             // post(remove_document_from_collection),
             // )
-
             // Groups & users
             .route("/get_user", post(get_user))
             .route("/get_group", post(get_group))
@@ -66,7 +69,6 @@ impl SinkronApi {
                 "/remove_user_from_all_groups",
                 post(remove_user_from_all_groups),
             )
-
             // Permissions
             // .route(
             // "/update_collection_permissions",
@@ -76,13 +78,15 @@ impl SinkronApi {
             // "/update_document_permissions",
             // post(update_document_permissions),
             // )
-
             // Files
-            // .route("/init_file_upload", post(init_file_upload))
-            // .route("/upload_file_chunk", post(init_file_upload))
-            // .route("/get_file_chunk", post(get_file_chunk))
-            // .route("/get_file", post(get_file))
-
+            .route("/init_file_upload", post(init_file_upload))
+            .route(
+                "/upload_file_chunk",
+                post(upload_file_chunk)
+                    .layer(DefaultBodyLimit::max(CHUNK_SIZE as usize)),
+            )
+            .route("/get_file_chunk", post(get_file_chunk))
+            .route("/get_file", post(get_file))
             .layer(middleware::from_fn_with_state(
                 self.clone(),
                 check_auth_token,
@@ -92,15 +96,12 @@ impl SinkronApi {
 }
 
 // Auth middleware
-
 async fn check_auth_token(
     State(state): State<SinkronApi>,
     req: Request,
     next: middleware::Next,
 ) -> Response {
-    println!("CHECK AUTH TOKEN");
     let header = get_header_value(&req, "x-sinkron-api-token");
-    println!("HEADER: {:?}", header);
     if Some(state.config.api_token) == header {
         next.run(req).await
     } else {
@@ -111,7 +112,6 @@ async fn check_auth_token(
 }
 
 // Document handlers
-
 async fn get_document(
     State(state): State<SinkronApi>,
     Json(payload): Json<GetDocument>,
@@ -249,3 +249,37 @@ async fn remove_user_from_all_groups(
 // let res = sinkron.update_document_permissions(payload).await;
 // sinkron_response(res)
 // }
+
+// File handlers
+async fn init_file_upload(
+    State(state): State<SinkronApi>,
+    Json(payload): Json<InitFileUpload>,
+) -> Response {
+    let res = state.controller.files.init_file_upload(payload).await;
+    json_response(res)
+}
+
+async fn upload_file_chunk(
+    State(state): State<SinkronApi>,
+    Query(query): Query<UploadFileChunk>,
+    body: Bytes,
+) -> Response {
+    let res = state.controller.files.upload_file_chunk(query, body).await;
+    json_response(res)
+}
+
+async fn get_file_chunk(
+    State(state): State<SinkronApi>,
+    Json(payload): Json<GetFileChunk>,
+) -> Response {
+    let res = state.controller.files.get_file_chunk(payload).await;
+    bin_response(res)
+}
+
+async fn get_file(
+    State(state): State<SinkronApi>,
+    Json(payload): Json<GetFile>,
+) -> Response {
+    let res = state.controller.files.get_file(payload).await;
+    bin_response(res)
+}

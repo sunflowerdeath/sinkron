@@ -66,9 +66,9 @@ services:
     rustfs:
         image: rustfs/rustfs:1.0.0-rc.6
         environment:
-            -RUSTFS_CONSOLE_ENABLE=true
-            -RUSTFS_ACCESS_KEY=RUSTFS_ACCESS_KEY 
-            -RUSTFS_SECRET_KEY=RUSTFS_SECRET_KEY 
+            - RUSTFS_CONSOLE_ENABLE=true
+            - RUSTFS_ACCESS_KEY=RUSTFS_ACCESS_KEY 
+            - RUSTFS_SECRET_KEY=RUSTFS_SECRET_KEY 
         healthcheck:
             test: curl -f http://localhost:9000/health
             interval: 3s
