@@ -129,9 +129,9 @@ class FileApi {
         props: UploadFileChunk,
     ): Promise<ResultType<undefined, ApiError>> {
         const query = new URLSearchParams({
-            col_id: props.colId,
-            file_id: props.fileId,
-            chunk_number: String(props.chunkNumber),
+            colId: props.colId,
+            fileId: props.fileId,
+            chunkNumber: String(props.chunkNumber),
         }).toString()
         const url = `${this.url}/files/upload_file_chunk?${query}`
         const request = fetch(url, {

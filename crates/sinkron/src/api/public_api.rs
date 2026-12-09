@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use uuid::Uuid;
 
 use axum::{
     Json, Router,
@@ -19,6 +20,9 @@ use tower_http::cors::{Any, CorsLayer};
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::protocol::{ServerMessage, serialize_with_channel_prefix};
+use sinkron_common::types::{
+    GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
+};
 
 use crate::actors::sinkron::{
     ConnectMessage, SinkronActorMessage, SinkronHandle,
@@ -28,9 +32,7 @@ use crate::api::helpers::{
 };
 use crate::config::PublicApiConfig;
 use crate::controllers::SinkronControllers;
-use crate::controllers::files::{
-    CHUNK_SIZE, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
-};
+use crate::controllers::files::CHUNK_SIZE;
 
 #[derive(Clone)]
 pub struct SinkronPublicApi {
@@ -192,6 +194,7 @@ async fn upload_file_chunk(
     json_response(res)
 }
 
+// TODO use query too?
 async fn get_file_chunk(
     State(state): State<SinkronPublicApi>,
     Json(payload): Json<GetFileChunk>,
@@ -203,7 +206,7 @@ async fn get_file_chunk(
 
 async fn get_file(
     State(state): State<SinkronPublicApi>,
-    Query(payload): Query<GetFile>,
+    Query(payload): Query<GetFileChunk>,
 ) -> Response {
     // TODO check user permissions in collection
     let res = state.controller.files.get_file(payload).await;

@@ -12,7 +12,9 @@ use tokio::io;
 use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
-use sinkron_common::types::File;
+use sinkron_common::types::{
+    File, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
+};
 
 use crate::actors::sinkron::SinkronHandle;
 use crate::db::{Db, DbConnection};
@@ -63,38 +65,6 @@ the beginning. There can only be one upload process per file.
 Calling `init_file_upload` again for the same file ID replaces the existing
 upload process.
 */
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InitFileUpload {
-    file_id: Uuid,
-    col_id: String,
-    size: i64,
-    checksum: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GetFileChunk {
-    col_id: String,
-    file_id: Uuid,
-    chunk_number: u32,
-}
-
-// no camel case, because it is used as Query in url
-#[derive(Deserialize)]
-pub struct GetFile {
-    col_id: String,
-    file_id: Uuid,
-}
-
-// no camel case, because it is used as Query in url
-#[derive(Deserialize)]
-pub struct UploadFileChunk {
-    file_id: Uuid,
-    col_id: String,
-    chunk_number: u32, // starts from 1
-}
 
 pub struct FilesController {
     db: Db,
@@ -177,7 +147,7 @@ impl FilesController {
         // TODO check max file size / collection file size limit
 
         // check collection storage
-        let remaining_storage = col.storage_limit - col.used_storage;
+        let remaining_storage = (col.storage_limit - col.used_storage) as u64;
         if remaining_storage < size {
             return Err(SinkronError::InsufficientStorage);
         }
@@ -195,7 +165,7 @@ impl FilesController {
             id,
             file_id,
             col_id,
-            size,
+            size: size as i64,
             checksum,
         };
         diesel::insert_into(schema::file_uploads::table)
@@ -759,6 +729,7 @@ impl StorageAdapter for FsStorageAdapter {
         file_id: Uuid,
         chunk_number: u32,
     ) -> Result<Bytes, SinkronError> {
+        // TODO
         Err(SinkronError::internal("Not implemented"))
     }
 

@@ -3107,10 +3107,12 @@ dependencies = [
 name = "sinkron-client"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
  "sinkron-common",
+ "uuid",
 ]
 
 [[package]]

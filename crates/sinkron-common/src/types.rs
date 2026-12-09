@@ -99,3 +99,37 @@ pub struct User {
     pub id: String,
     pub groups: Vec<String>,
 }
+
+// Files
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitFileUpload {
+    pub file_id: Uuid,
+    pub col_id: String,
+    pub size: u64,
+    pub checksum: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadFileChunk {
+    pub file_id: Uuid,
+    pub col_id: String,
+    pub chunk_number: u32, // starts from 1
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetFileChunk {
+    pub col_id: String,
+    pub file_id: Uuid,
+    pub chunk_number: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetFile {
+    pub col_id: String,
+    pub file_id: Uuid,
+}

@@ -26,7 +26,7 @@ const Photo = observer((props: PhotoProps) => {
         } else {
             return (
                 env.urls.sinkronApi +
-                `/files/get_file?col_id=${col}&file_id=${file.props.id}`
+                `/files/get_file?colId=${col}&fileId=${file.props.id}`
             )
         }
     }, [file])

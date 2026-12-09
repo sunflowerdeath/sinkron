@@ -695,7 +695,7 @@ async fn test_files() {
 
     // upload chunk with invalid chunk number
     let url = format!(
-        "files/upload_file_chunk?col_id={}&file_id={}&chunk_number={}",
+        "files/upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
         col, file_id, 3
     );
     let res =
@@ -714,7 +714,7 @@ async fn test_files() {
 
     // upload valid chunks
     let url = format!(
-        "files/upload_file_chunk?col_id={}&file_id={}&chunk_number={}",
+        "files/upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
         col, file_id, 1
     );
     let res =
@@ -722,7 +722,7 @@ async fn test_files() {
     assert!(res.status().is_success());
 
     let url = format!(
-        "files/upload_file_chunk?col_id={}&file_id={}&chunk_number={}",
+        "files/upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
         col, file_id, 2
     );
     let res =
@@ -837,7 +837,7 @@ async fn test_files() {
     assert!(res.status().is_success());
 
     let url = format!(
-        "files/upload_file_chunk?col_id={}&file_id={}&chunk_number={}",
+        "files/upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
         col, new_file_id, 1
     );
     let res =

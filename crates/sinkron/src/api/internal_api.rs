@@ -40,6 +40,7 @@ impl SinkronApi {
             .route("/create_document", post(create_document))
             .route("/update_document", post(update_document))
             .route("/delete_document", post(delete_document))
+
             // Collections
             .route("/create_collection", post(create_collection))
             .route("/get_collection", post(get_collection))
@@ -53,6 +54,7 @@ impl SinkronApi {
             // "/remove_document_from_collection",
             // post(remove_document_from_collection),
             // )
+
             // Groups & users
             .route("/get_user", post(get_user))
             .route("/get_group", post(get_group))
@@ -64,7 +66,8 @@ impl SinkronApi {
                 "/remove_user_from_all_groups",
                 post(remove_user_from_all_groups),
             )
-            // // Permissions
+
+            // Permissions
             // .route(
             // "/update_collection_permissions",
             // post(update_collection_permissions),
@@ -73,6 +76,13 @@ impl SinkronApi {
             // "/update_document_permissions",
             // post(update_document_permissions),
             // )
+
+            // Files
+            // .route("/init_file_upload", post(init_file_upload))
+            // .route("/upload_file_chunk", post(init_file_upload))
+            // .route("/get_file_chunk", post(get_file_chunk))
+            // .route("/get_file", post(get_file))
+
             .layer(middleware::from_fn_with_state(
                 self.clone(),
                 check_auth_token,

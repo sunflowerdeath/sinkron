@@ -39,7 +39,7 @@ async fn test_auth() {
             storage_limit: 0,
         })
         .await;
-    assert!(matches!(res, Err(ClientError::Request(_))));
+    assert!(matches!(res, Err(ClientError::RequestError(_))));
 
     let client =
         SinkronClient::new(API_URL.to_string(), INVALID_API_TOKEN.to_string());
@@ -53,7 +53,7 @@ async fn test_auth() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(SinkronError::AuthFailed { .. }))
+        Err(ClientError::ServerError(SinkronError::AuthFailed { .. }))
     ));
 }
 
@@ -93,7 +93,7 @@ async fn test_collections() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(
+        Err(ClientError::ServerError(
             SinkronError::UnprocessableContent { .. }
         ))
     ));
@@ -119,7 +119,7 @@ async fn test_collections() {
     let res = client.get_collection("not_found".to_string()).await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(SinkronError::NotFound { .. }))
+        Err(ClientError::ServerError(SinkronError::NotFound { .. }))
     ));
 }
 
@@ -176,7 +176,7 @@ async fn test_documents() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(SinkronError::DuplicateDocumentId))
+        Err(ClientError::ServerError(SinkronError::DuplicateDocumentId))
     ));
 
     // get document
@@ -205,7 +205,7 @@ async fn test_documents() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(SinkronError::NotFound { .. }))
+        Err(ClientError::ServerError(SinkronError::NotFound { .. }))
     ));
 
     // not found col
@@ -217,7 +217,7 @@ async fn test_documents() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(SinkronError::NotFound { .. }))
+        Err(ClientError::ServerError(SinkronError::NotFound { .. }))
     ));
 
     // update document
@@ -273,7 +273,7 @@ async fn test_documents() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(
+        Err(ClientError::ServerError(
             SinkronError::DocumentAlreadyDeleted { .. }
         ))
     ));
@@ -289,7 +289,7 @@ async fn test_documents() {
         .await;
     assert!(matches!(
         res,
-        Err(ClientError::Sinkron(
+        Err(ClientError::ServerError(
             SinkronError::DocumentAlreadyDeleted { .. }
         ))
     ));
