@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use base64::prelude::*;
@@ -99,14 +99,15 @@ pub enum CollectionMessage {
 struct CollectionState {
     colrev: i64,
     permissions: Permissions,
-    // triggers: Vec<Trigger> / HashMap<Uuid, Trigger>
+    triggers: Vec<models::Trigger>,
 }
 
 impl CollectionState {
-    fn new(col: &Collection) -> Self {
+    fn new(col: &Collection, triggers: Vec<models::Trigger>) -> Self {
         Self {
             colrev: col.colrev,
             permissions: Permissions::parse_or_empty(&col.permissions),
+            triggers,
         }
     }
 }
@@ -469,6 +470,8 @@ impl CollectionActor {
         };
         self.broadcast(ServerMessage::Doc(msg));
 
+        // TODO fire create trigger
+
         let doc = Document {
             id,
             created_at,
@@ -581,6 +584,8 @@ impl CollectionActor {
             colrev: next_colrev,
         };
         self.broadcast(ServerMessage::Delete(msg));
+
+        // TODO fire update trigger
 
         let deleted_doc = Document {
             id: doc.id,
@@ -707,6 +712,8 @@ impl CollectionActor {
         };
         self.broadcast(ServerMessage::Update(msg));
 
+        // TODO fire update trigger
+
         let serialized_new_content = next_content
             .unwrap_or_else(|| doc.content)
             .map(|d| BASE64_STANDARD.encode(d));
@@ -723,14 +730,6 @@ impl CollectionActor {
         };
         Ok(updated_doc)
     }
-
-    /*
-    fn add_trigger() {
-    }
-
-    fn remove_trigger() {
-    }
-    */
 }
 
 #[derive(Clone)]
@@ -744,11 +743,12 @@ pub struct CollectionHandle {
 impl CollectionHandle {
     pub fn new(
         col: Collection,
+        triggers: Vec<models::Trigger>,
         db: Db,
         controller: Arc<SinkronControllers>,
         on_exit: Option<ExitCallback>,
     ) -> Self {
-        let state = CollectionState::new(&col);
+        let state = CollectionState::new(&col, triggers);
 
         let (sender, receiver) = mpsc::unbounded_channel();
         let supervisor = Supervisor::new();

@@ -2,8 +2,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::ws::WebSocket;
-use diesel::prelude::*;
-use diesel_async::RunQueryDsl;
 use log::debug;
 use tokio::select;
 use tokio::sync::{mpsc, oneshot};
@@ -15,9 +13,11 @@ use crate::actors::client::ClientHandle;
 use crate::actors::collection::CollectionHandle;
 use crate::actors::supervisor::ExitCallback;
 use crate::controllers::SinkronControllers;
+use crate::controllers::collections::{
+    get_collection_entity, get_collection_triggers,
+};
 use crate::db::{Db, DbConnection};
 use crate::models;
-use crate::schema;
 
 pub struct ConnectMessage {
     pub websocket: WebSocket,
@@ -93,7 +93,7 @@ impl SinkronActor {
             }
             SinkronActorMessage::GetCollection(msg) => {
                 let GetCollectionMessage { col, reply } = msg;
-                let res = self.get_collection_actor_by_id(&col).await;
+                let res = self.get_collection_actor(&col).await;
                 _ = reply.send(res);
             }
         }
@@ -120,32 +120,24 @@ impl SinkronActor {
         self.client_id
     }
 
-    fn get_collection_actor(&mut self, col: Collection) -> CollectionHandle {
-        match self.collections.get(&col.id) {
-            Some(col) => col.clone(),
-            None => self.spawn_collection_actor(col),
-        }
-    }
-
-    async fn get_collection_actor_by_id(
+    async fn get_collection_actor(
         &mut self,
         id: &str,
     ) -> Result<CollectionHandle, SinkronError> {
         let mut conn = self.connect().await?;
-        let col = schema::collections::table
-            .find(id)
-            .first::<models::Collection>(&mut conn)
-            .await
-            .map_err(|err| match err {
-                diesel::NotFound => {
-                    SinkronError::not_found("Collection not found")
-                }
-                err => SinkronError::internal(&err.to_string()),
-            })?;
-        Ok(self.get_collection_actor(col.into()))
+        if let Some(actor) = self.collections.get(id) {
+            return Ok(actor.clone());
+        };
+        let col = get_collection_entity(&mut conn, id).await?;
+        let triggers = get_collection_triggers(&mut conn, id).await?;
+        Ok(self.spawn_collection_actor(col.into(), triggers))
     }
 
-    fn spawn_collection_actor(&mut self, col: Collection) -> CollectionHandle {
+    fn spawn_collection_actor(
+        &mut self,
+        col: Collection,
+        triggers: Vec<models::Trigger>,
+    ) -> CollectionHandle {
         let on_exit: ExitCallback = {
             let exit_sender = self.exit_channel.0.clone();
             let id = col.id.clone();
@@ -156,6 +148,7 @@ impl SinkronActor {
         let id = col.id.clone();
         let col_handle = CollectionHandle::new(
             col,
+            triggers,
             self.db.clone(),
             self.controller_cell.get().unwrap().clone(),
             Some(on_exit),

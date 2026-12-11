@@ -26,6 +26,17 @@ pub async fn get_collection_entity(
         })
 }
 
+pub async fn get_collection_triggers(
+    conn: &mut DbConnection,
+    id: &str,
+) -> Result<Vec<models::Trigger>, SinkronError> {
+    schema::triggers::table
+        .filter(schema::triggers::col_id.eq(&id))
+        .get_results(conn)
+        .await
+        .map_err(internal_error)
+}
+
 pub async fn check_collection_exists(
     conn: &mut DbConnection,
     id: &str,
@@ -118,7 +129,7 @@ impl CollectionsController {
             .execute(&mut conn)
             .await
             .map_err(internal_error)?;
-        
+
         // TODO update running collection actor ?
 
         Ok(id)
@@ -128,10 +139,10 @@ impl CollectionsController {
         &self,
         props: DeleteTrigger,
     ) -> Result<(), SinkronError> {
-        let DeleteTrigger { trigger_id, col_id } = props;
+        let DeleteTrigger { id, col_id } = props;
         let mut conn = self.db.get().await.map_err(internal_error)?;
         let num = diesel::delete(schema::triggers::table)
-            .filter(schema::triggers::id.eq(&trigger_id))
+            .filter(schema::triggers::id.eq(&id))
             .filter(schema::triggers::col_id.eq(&col_id))
             .execute(&mut conn)
             .await

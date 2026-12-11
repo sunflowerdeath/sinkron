@@ -51,8 +51,18 @@ pub struct CreateTrigger {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteTrigger {
+    pub id: Uuid,
     pub col_id: String,
-    pub trigger_id: Uuid,
+}
+
+// TODO use with Into from models
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trigger {
+    pub id: Uuid,
+    pub col_id: String,
+    pub event: TriggerEvent,
+    pub url: String,
 }
 
 // Documents
