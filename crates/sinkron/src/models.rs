@@ -134,6 +134,25 @@ pub struct NewFileUpload {
     pub checksum: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, diesel::types::Enum)]
+#[diesel(sql_type = diesel::sql_types::Integer)]
+pub enum TriggerEvent {
+    Create = 1,
+    Update = 2,
+    Delete = 3,
+}
+
+#[derive(Insertable, Identifiable, Selectable, Queryable, Associations)]
+#[diesel(table_name = schema::triggers)]
+#[diesel(check_for_backend(diesel::pg::Pg))]
+#[diesel(belongs_to(Collection, foreign_key = col_id))]
+pub struct Trigger {
+    pub id: Uuid,
+    pub col_id: String,
+    pub event: TriggerEvent,
+    pub url: String,
+}
+
 #[derive(Identifiable, Selectable, Queryable, Associations)]
 #[diesel(table_name = schema::files)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -144,6 +163,20 @@ pub struct File {
     pub doc_id: Uuid,
     pub size: i64,
     pub checksum: String,
+}
+
+impl Into<sinkron_common::types::File> for File {
+    fn into(self) -> sinkron_common::types::File {
+        let File {
+            id, size, checksum, ..
+        } = self;
+        sinkron_common::types::File {
+            id,
+            size,
+            checksum,
+            content_type: "content_type".to_string(), // TODO content-type
+        }
+    }
 }
 
 #[derive(Insertable)]

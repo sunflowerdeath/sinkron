@@ -8,6 +8,17 @@ CREATE TABLE "collections" (
     CONSTRAINT collections_pk PRIMARY KEY ("id")
 );
 
+CREATE TABLE "triggers" (
+    "id" uuid NOT NULL,
+    "col_id" text NOT NULL,
+    "event" int NOT NULL,
+    "url" text NOT NULL,
+    CONSTRAINT triggers_pk PRIMARY KEY ("id"),
+    CONSTRAINT triggers_fk_col
+        FOREIGN KEY ("col_id") REFERENCES "collections"("id") 
+            ON DELETE NO ACTION ON UPDATE NO ACTION
+);
+
 CREATE TABLE "documents" (
     "id" uuid NOT NULL,
     "created_at" timestamp with time zone NOT NULL DEFAULT now(),

@@ -20,42 +20,13 @@ use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::schema;
 
-fn vec_to_set<T: Eq + std::hash::Hash>(vec: Vec<T>) -> HashSet<T> {
-    vec.into_iter().collect()
-}
-
-fn filter_null_values<T>(items: Vec<Option<T>>) -> Vec<T> {
-    let mut res = Vec::new();
-    for item in items {
-        if let Some(f) = item {
-            res.push(f)
-        }
-    }
-    res
-}
-
-fn file_from_model(file: models::File) -> File {
-    let models::File {
-        id, size, checksum, ..
-    } = file;
-    File {
-        id,
-        size,
-        checksum,
-        content_type: "content_type".to_string(), // TODO content-type
-    }
-}
-
-fn doc_from_model(
-    doc: models::Document,
-    doc_files: Vec<models::File>,
-) -> Document {
+fn doc_from_model(doc: models::Document, files: Vec<models::File>) -> Document {
     Document {
         id: doc.id,
         created_at: doc.created_at,
         updated_at: doc.updated_at,
         content: doc.content.map(|content| BASE64_STANDARD.encode(content)),
-        files: doc_files.into_iter().map(file_from_model).collect(),
+        files: files.into_iter().map(|file| file.into()).collect(),
         col: doc.col_id,
         colrev: doc.colrev,
         permissions: doc.permissions,
@@ -128,6 +99,7 @@ pub enum CollectionMessage {
 struct CollectionState {
     colrev: i64,
     permissions: Permissions,
+    // triggers: Vec<Trigger> / HashMap<Uuid, Trigger>
 }
 
 impl CollectionState {
@@ -658,8 +630,8 @@ impl CollectionActor {
             .load::<models::File>(&mut conn)
             .await
             .map_err(internal_error)?;
-        let mut files: Vec<_> =
-            file_entities.into_iter().map(file_from_model).collect();
+        let mut files: Vec<File> =
+            file_entities.into_iter().map(|file| file.into()).collect();
 
         // update content
         // "next_content" uses Diesel AsChangeset behaviour
@@ -751,6 +723,14 @@ impl CollectionActor {
         };
         Ok(updated_doc)
     }
+
+    /*
+    fn add_trigger() {
+    }
+
+    fn remove_trigger() {
+    }
+    */
 }
 
 #[derive(Clone)]

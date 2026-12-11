@@ -17,6 +17,7 @@ use sinkron_common::types::{
 };
 
 use crate::actors::sinkron::SinkronHandle;
+use crate::controllers::collections::get_collection_entity;
 use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::schema;
@@ -27,7 +28,7 @@ fn calc_chunks_count(file_size: u64) -> u32 {
     file_size.div_ceil(CHUNK_SIZE) as u32
 }
 
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(tag = "type")]
 pub enum StorageConfig {
     #[serde(rename = "s3")]
@@ -36,13 +37,13 @@ pub enum StorageConfig {
     Fs(FsStorageConfig),
 }
 
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct S3StorageConfig {
     pub temp_bucket: S3BucketConfig,
     pub permanent_bucket: S3BucketConfig,
 }
 
-#[derive(Clone, serde::Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct FsStorageConfig {
     pub temp_path: String,
     pub permanent_path: String,
@@ -99,24 +100,6 @@ impl FilesController {
         self.db.get().await.map_err(internal_error)
     }
 
-    // TODO call from collecition api
-    async fn get_collection(
-        &self,
-        conn: &mut DbConnection,
-        id: &str,
-    ) -> Result<models::Collection, SinkronError> {
-        schema::collections::table
-            .find(id)
-            .first(conn)
-            .await
-            .map_err(|err| match err {
-                diesel::NotFound => {
-                    SinkronError::not_found("Collection not found")
-                }
-                err => SinkronError::internal(&err.to_string()),
-            })
-    }
-
     pub async fn init_file_upload(
         &self,
         props: InitFileUpload,
@@ -142,7 +125,7 @@ impl FilesController {
             ));
         }
 
-        let col = self.get_collection(&mut conn, &col_id).await?;
+        let col = get_collection_entity(&mut conn, &col_id).await?;
 
         // TODO check max file size / collection file size limit
 
@@ -277,7 +260,7 @@ impl FilesController {
         doc_id: Uuid,
         files: Vec<Uuid>,
     ) -> Result<Vec<File>, SinkronError> {
-        let col = self.get_collection(conn, &col_id).await?;
+        let col = get_collection_entity(conn, &col_id).await?;
 
         // get file uploads from db
         let file_uploads = schema::file_uploads::table
@@ -387,7 +370,7 @@ impl FilesController {
         doc_id: Uuid,
         file_ids: Option<Vec<Uuid>>, // if None - delete all doc files
     ) -> Result<(), SinkronError> {
-        let col = self.get_collection(conn, &col_id).await?;
+        let col = get_collection_entity(conn, &col_id).await?;
 
         // get file entities
         let mut query = schema::files::table

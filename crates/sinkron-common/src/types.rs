@@ -7,7 +7,7 @@ use crate::protocol::FilesUpdate;
 
 #[derive(Serialize, Deserialize)]
 pub struct Id {
-    pub id: String
+    pub id: String,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -30,6 +30,31 @@ pub struct CreateCollection {
     pub storage_limit: i64,
 }
 
+// Triggers
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TriggerEvent {
+    Create,
+    Update,
+    Delete,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTrigger {
+    pub col_id: String,
+    pub event: TriggerEvent,
+    pub url: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteTrigger {
+    pub col_id: String,
+    pub trigger_id: Uuid,
+}
+
 // Documents
 
 #[derive(Debug, PartialEq, Clone, Serialize, Deserialize)]
@@ -38,7 +63,7 @@ pub struct File {
     pub id: Uuid,
     pub size: i64,
     pub checksum: String,
-    pub content_type: String
+    pub content_type: String,
 }
 
 #[derive(Serialize, Deserialize)]

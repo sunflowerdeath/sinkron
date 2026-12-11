@@ -69,12 +69,22 @@ diesel::table! {
     }
 }
 
+diesel::table! {
+    triggers (id) {
+        id -> Uuid,
+        col_id -> Text,
+        event -> Int4,
+        url -> Text,
+    }
+}
+
 diesel::joinable!(documents -> collections (col_id));
 diesel::joinable!(file_uploads -> collections (col_id));
 diesel::joinable!(files -> collections (col_id));
 diesel::joinable!(members -> groups (group));
 diesel::joinable!(refs -> collections (col_id));
 diesel::joinable!(refs -> documents (doc_id));
+diesel::joinable!(triggers -> collections (col_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
     collections,
@@ -84,4 +94,5 @@ diesel::allow_tables_to_appear_in_same_query!(
     groups,
     members,
     refs,
+    triggers,
 );

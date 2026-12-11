@@ -11,9 +11,9 @@ use bytes::Bytes;
 
 use sinkron_common::error::SinkronError;
 use sinkron_common::types::{
-    AddRemoveUserToGroup, CreateCollection, CreateDocument, DeleteDocument,
-    GetDocument, GetFile, GetFileChunk, Id, InitFileUpload, UpdateDocument,
-    UploadFileChunk,
+    AddRemoveUserToGroup, CreateCollection, CreateDocument, CreateTrigger,
+    DeleteDocument, DeleteTrigger, GetDocument, GetFile, GetFileChunk, Id,
+    InitFileUpload, UpdateDocument, UploadFileChunk,
 };
 
 use crate::api::helpers::{
@@ -49,6 +49,15 @@ impl SinkronApi {
             .route("/create_collection", post(create_collection))
             .route("/get_collection", post(get_collection))
             // .route("/delete_collection", post(delete_collection))
+            // Triggers
+            .route(
+                "/create_collection_trigger",
+                post(create_collection_trigger),
+            )
+            .route(
+                "/delete_collection_trigger",
+                post(delete_collection_trigger),
+            )
             // // Refs
             // .route(
             // "/add_document_to_collection",
@@ -111,7 +120,8 @@ async fn check_auth_token(
     }
 }
 
-// Document handlers
+// Documents
+
 async fn get_document(
     State(state): State<SinkronApi>,
     Json(payload): Json<GetDocument>,
@@ -166,7 +176,25 @@ async fn get_collection(
     json_response(res)
 }
 
-// Groups handlers
+// Triggers
+
+async fn create_collection_trigger(
+    State(state): State<SinkronApi>,
+    Json(payload): Json<CreateTrigger>,
+) -> Response {
+    let res = state.controller.collections.create_trigger(payload).await;
+    json_response(res)
+}
+
+async fn delete_collection_trigger(
+    State(state): State<SinkronApi>,
+    Json(payload): Json<DeleteTrigger>,
+) -> Response {
+    let res = state.controller.collections.delete_trigger(payload).await;
+    json_response(res)
+}
+
+// Groups
 
 async fn create_group(
     State(sinkron): State<SinkronApi>,
@@ -232,7 +260,7 @@ async fn remove_user_from_all_groups(
     json_response(res)
 }
 
-// // Permissions handlers
+// Permissions
 
 // async fn update_collection_permissions(
 // State(sinkron): State<Sinkron>,
@@ -250,7 +278,8 @@ async fn remove_user_from_all_groups(
 // sinkron_response(res)
 // }
 
-// File handlers
+// Files
+
 async fn init_file_upload(
     State(state): State<SinkronApi>,
     Json(payload): Json<InitFileUpload>,
