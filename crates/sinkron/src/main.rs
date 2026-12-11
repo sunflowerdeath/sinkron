@@ -4,6 +4,7 @@ mod config;
 mod controllers;
 mod db;
 mod models;
+mod repositories;
 mod schema;
 mod sinkron;
 

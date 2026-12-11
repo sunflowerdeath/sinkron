@@ -17,9 +17,9 @@ use sinkron_common::types::{
 };
 
 use crate::actors::sinkron::SinkronHandle;
-use crate::controllers::collections::get_collection_entity;
 use crate::db::{Db, DbConnection};
 use crate::models;
+use crate::repositories::CollectionRepo;
 use crate::schema;
 
 pub const CHUNK_SIZE: u64 = 5 * 1024 * 1024; // 5 Mb
@@ -125,7 +125,7 @@ impl FilesController {
             ));
         }
 
-        let col = get_collection_entity(&mut conn, &col_id).await?;
+        let col = CollectionRepo::get(&mut conn, &col_id).await?;
 
         // TODO check max file size / collection file size limit
 
@@ -260,7 +260,7 @@ impl FilesController {
         doc_id: Uuid,
         files: Vec<Uuid>,
     ) -> Result<Vec<File>, SinkronError> {
-        let col = get_collection_entity(conn, &col_id).await?;
+        let col = CollectionRepo::get(conn, &col_id).await?;
 
         // get file uploads from db
         let file_uploads = schema::file_uploads::table
@@ -370,7 +370,7 @@ impl FilesController {
         doc_id: Uuid,
         file_ids: Option<Vec<Uuid>>, // if None - delete all doc files
     ) -> Result<(), SinkronError> {
-        let col = get_collection_entity(conn, &col_id).await?;
+        let col = CollectionRepo::get(conn, &col_id).await?;
 
         // get file entities
         let mut query = schema::files::table

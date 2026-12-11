@@ -13,11 +13,9 @@ use crate::actors::client::ClientHandle;
 use crate::actors::collection::CollectionHandle;
 use crate::actors::supervisor::ExitCallback;
 use crate::controllers::SinkronControllers;
-use crate::controllers::collections::{
-    get_collection_entity, get_collection_triggers,
-};
 use crate::db::{Db, DbConnection};
 use crate::models;
+use crate::repositories::CollectionRepo;
 
 pub struct ConnectMessage {
     pub websocket: WebSocket,
@@ -128,8 +126,8 @@ impl SinkronActor {
         if let Some(actor) = self.collections.get(id) {
             return Ok(actor.clone());
         };
-        let col = get_collection_entity(&mut conn, id).await?;
-        let triggers = get_collection_triggers(&mut conn, id).await?;
+        let col = CollectionRepo::get(&mut conn, id).await?;
+        let triggers = CollectionRepo::get_triggers(&mut conn, id).await?;
         Ok(self.spawn_collection_actor(col.into(), triggers))
     }
 
