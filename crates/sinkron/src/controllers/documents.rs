@@ -6,7 +6,7 @@ use sinkron_common::types::{
 };
 
 use crate::actors::collection;
-use crate::actors::collection::CollectionMessage;
+use crate::actors::collection::{CollectionHandle, CollectionMessage};
 use crate::actors::sinkron::SinkronHandle;
 
 pub struct DocumentsController {
@@ -23,7 +23,7 @@ impl DocumentsController {
         props: GetDocument,
     ) -> Result<Document, SinkronError> {
         let GetDocument { id, col } = props;
-        let col_actor = self.sinkron_actor.get_collection_actor(col).await?;
+        let col_actor = self.sinkron_actor.get_or_spawn_col_actor(col).await?;
         let (sender, receiver) = oneshot::channel();
         col_actor
             .send(CollectionMessage::Get(collection::GetMessage {
@@ -46,7 +46,7 @@ impl DocumentsController {
             files,
             permissions: _, // TODO permissions
         } = props;
-        let col_actor = self.sinkron_actor.get_collection_actor(col).await?;
+        let col_actor = self.sinkron_actor.get_or_spawn_col_actor(col).await?;
         let (sender, receiver) = oneshot::channel();
         col_actor
             .send(CollectionMessage::Create(collection::CreateMessage {
@@ -70,7 +70,7 @@ impl DocumentsController {
             content_update,
             files_update,
         } = props;
-        let col_actor = self.sinkron_actor.get_collection_actor(col).await?;
+        let col_actor = self.sinkron_actor.get_or_spawn_col_actor(col).await?;
         let (sender, receiver) = oneshot::channel();
         col_actor
             .send(CollectionMessage::Update(collection::UpdateMessage {
@@ -89,7 +89,7 @@ impl DocumentsController {
         props: DeleteDocument,
     ) -> Result<Document, SinkronError> {
         let DeleteDocument { id, col } = props;
-        let col_actor = self.sinkron_actor.get_collection_actor(col).await?;
+        let col_actor = self.sinkron_actor.get_or_spawn_col_actor(col).await?;
         let (sender, receiver) = oneshot::channel();
         col_actor
             .send(CollectionMessage::Delete(collection::DeleteMessage {

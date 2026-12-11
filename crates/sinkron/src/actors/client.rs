@@ -139,8 +139,10 @@ impl ClientChannel {
 
         let SyncStartMessage { col, colrev } = msg;
 
-        let Ok(col_handle) =
-            self.sinkron_handle.get_collection_actor(col.clone()).await
+        let Ok(col_handle) = self
+            .sinkron_handle
+            .get_or_spawn_col_actor(col.clone())
+            .await
         else {
             let msg = ServerMessage::SyncError(SyncErrorMessage {
                 col,

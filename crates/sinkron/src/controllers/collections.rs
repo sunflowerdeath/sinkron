@@ -1,12 +1,16 @@
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use tokio::sync::oneshot;
 use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
-    Collection, CreateCollection, CreateTrigger, DeleteTrigger, TriggerEvent,
+    Collection, CreateCollection, CreateTrigger, DeleteTrigger,
 };
 
+use crate::actors::collection::{
+    CollectionMessage, CreateTriggerMessage, DeleteTriggerMessage,
+};
 use crate::actors::sinkron::SinkronHandle;
 use crate::db::Db;
 use crate::models;
@@ -61,53 +65,34 @@ impl CollectionsController {
         props: CreateTrigger,
     ) -> Result<Uuid, SinkronError> {
         let CreateTrigger { col_id, event, url } = props;
-
-        let mut conn = self.db.get().await.map_err(internal_error)?;
-        if !CollectionRepo::exists(&mut conn, &col_id).await? {
-            return Err(SinkronError::not_found("Collection not found"));
-        }
-
-        let id = Uuid::new_v4();
-        let pg_event = match event {
-            TriggerEvent::Create => models::TriggerEvent::Create,
-            TriggerEvent::Update => models::TriggerEvent::Update,
-            TriggerEvent::Delete => models::TriggerEvent::Delete,
-        };
-        let trigger = models::Trigger {
-            id,
-            col_id,
-            event: pg_event,
-            url,
-        };
-        let _ = diesel::insert_into(schema::triggers::table)
-            .values(&trigger)
-            .execute(&mut conn)
-            .await
+        let col_actor =
+            self.sinkron_actor.get_or_spawn_col_actor(col_id).await?;
+        let (sender, receiver) = oneshot::channel();
+        col_actor
+            .send(CollectionMessage::CreateTrigger(CreateTriggerMessage {
+                event,
+                url,
+                reply: sender,
+            }))
             .map_err(internal_error)?;
-
-        // TODO update running collection actor ?
-
-        Ok(id)
+        receiver.await.map_err(internal_error)?
     }
 
     pub async fn delete_trigger(
         &self,
         props: DeleteTrigger,
     ) -> Result<(), SinkronError> {
-        let DeleteTrigger { id, col_id } = props;
-        let mut conn = self.db.get().await.map_err(internal_error)?;
-        let num = diesel::delete(schema::triggers::table)
-            .filter(schema::triggers::id.eq(&id))
-            .filter(schema::triggers::col_id.eq(&col_id))
-            .execute(&mut conn)
-            .await
+        let DeleteTrigger { col_id, id } = props;
+        let col_actor =
+            self.sinkron_actor.get_or_spawn_col_actor(col_id).await?;
+        let (sender, receiver) = oneshot::channel();
+        col_actor
+            .send(CollectionMessage::DeleteTrigger(DeleteTriggerMessage {
+                id,
+                reply: sender,
+            }))
             .map_err(internal_error)?;
-        if num == 0 {
-            Err(SinkronError::not_found("Trigger not found"))
-        } else {
-            // TODO update running collection actor ?
-            Ok(())
-        }
+        receiver.await.map_err(internal_error)?
     }
 
     // TODO delete_collection

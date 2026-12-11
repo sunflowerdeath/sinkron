@@ -11,7 +11,9 @@ use uuid::Uuid;
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::permissions::{Action, Permissions};
 use sinkron_common::protocol::*;
-use sinkron_common::types::{Collection, Document, File};
+use sinkron_common::types::{
+    Collection, CreateTrigger, DeleteTrigger, Document, File, TriggerEvent,
+};
 
 use crate::actors::client::ClientChannelSender;
 use crate::actors::supervisor::{ExitCallback, Supervisor};
@@ -87,6 +89,17 @@ pub struct DeleteMessage {
     pub reply: oneshot::Sender<Result<Document, SinkronError>>,
 }
 
+pub struct CreateTriggerMessage {
+    pub event: TriggerEvent,
+    pub url: String,
+    pub reply: oneshot::Sender<Result<Uuid, SinkronError>>,
+}
+
+pub struct DeleteTriggerMessage {
+    pub id: Uuid,
+    pub reply: oneshot::Sender<Result<(), SinkronError>>,
+}
+
 pub enum CollectionMessage {
     Sync(SyncMessage),
     SyncStop(SyncStopMessage),
@@ -94,6 +107,8 @@ pub enum CollectionMessage {
     Create(CreateMessage),
     Update(UpdateMessage),
     Delete(DeleteMessage),
+    CreateTrigger(CreateTriggerMessage),
+    DeleteTrigger(DeleteTriggerMessage),
 }
 
 struct CollectionState {
@@ -257,11 +272,65 @@ impl CollectionActor {
                 let res = self.handle_delete(id, source).await;
                 _ = reply.send(res);
             }
+            CollectionMessage::CreateTrigger(msg) => {
+                let CreateTriggerMessage { event, url, reply } = msg;
+                trace!("col-{}: create trigger, url: {}", self.id, url);
+                let res = self.create_trigger(event, url).await;
+                _ = reply.send(res);
+            }
+            CollectionMessage::DeleteTrigger(msg) => {
+                let DeleteTriggerMessage { id, reply } = msg;
+                trace!("col-{}: delete trigger, id: {}", self.id, id);
+                let res = self.delete_trigger(id).await;
+                _ = reply.send(res);
+            }
         }
     }
 
     async fn connect(&self) -> Result<DbConnection, SinkronError> {
         self.db.get().await.map_err(internal_error)
+    }
+
+    async fn create_trigger(
+        &self,
+        event: TriggerEvent,
+        url: String,
+    ) -> Result<Uuid, SinkronError> {
+        let mut conn = self.connect().await?;
+        let id = Uuid::new_v4();
+        let pg_event = match event {
+            TriggerEvent::Create => models::TriggerEvent::Create,
+            TriggerEvent::Update => models::TriggerEvent::Update,
+            TriggerEvent::Delete => models::TriggerEvent::Delete,
+        };
+        let trigger = models::Trigger {
+            id,
+            col_id: self.id.clone(),
+            event: pg_event,
+            url,
+        };
+        let _ = diesel::insert_into(schema::triggers::table)
+            .values(&trigger)
+            .execute(&mut conn)
+            .await
+            .map_err(internal_error)?;
+        // TODO add trigger to state
+        Ok(id)
+    }
+
+    pub async fn delete_trigger(&self, id: Uuid) -> Result<(), SinkronError> {
+        let mut conn = self.connect().await?;
+        let num = diesel::delete(schema::triggers::table)
+            .filter(schema::triggers::id.eq(&id))
+            .filter(schema::triggers::col_id.eq(&self.id))
+            .execute(&mut conn)
+            .await
+            .map_err(internal_error)?;
+        if num == 0 {
+            return Err(SinkronError::not_found("Trigger not found"));
+        }
+        // TODO update collection state
+        Ok(())
     }
 
     async fn increment_colrev(

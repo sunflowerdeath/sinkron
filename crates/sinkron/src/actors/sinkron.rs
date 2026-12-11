@@ -22,14 +22,14 @@ pub struct ConnectMessage {
     pub user_id: String,
 }
 
-pub struct GetCollectionMessage {
+pub struct GetOrSpawnCollectionMessage {
     pub col: String,
     pub reply: oneshot::Sender<Result<CollectionHandle, SinkronError>>,
 }
 
 pub enum SinkronActorMessage {
     Connect(ConnectMessage),
-    GetCollection(GetCollectionMessage),
+    GetOrSpawnCollection(GetOrSpawnCollectionMessage),
 }
 
 struct SinkronActor {
@@ -89,9 +89,9 @@ impl SinkronActor {
             SinkronActorMessage::Connect(msg) => {
                 self.handle_connect(msg).await;
             }
-            SinkronActorMessage::GetCollection(msg) => {
-                let GetCollectionMessage { col, reply } = msg;
-                let res = self.get_collection_actor(&col).await;
+            SinkronActorMessage::GetOrSpawnCollection(msg) => {
+                let GetOrSpawnCollectionMessage { col, reply } = msg;
+                let res = self.get_or_spawn_collection_actor(&col).await;
                 _ = reply.send(res);
             }
         }
@@ -118,14 +118,14 @@ impl SinkronActor {
         self.client_id
     }
 
-    async fn get_collection_actor(
+    async fn get_or_spawn_collection_actor(
         &mut self,
         id: &str,
     ) -> Result<CollectionHandle, SinkronError> {
-        let mut conn = self.connect().await?;
         if let Some(actor) = self.collections.get(id) {
             return Ok(actor.clone());
         };
+        let mut conn = self.connect().await?;
         let col = CollectionRepo::get(&mut conn, id).await?;
         let triggers = CollectionRepo::get_triggers(&mut conn, id).await?;
         Ok(self.spawn_collection_actor(col.into(), triggers))
@@ -181,14 +181,14 @@ impl SinkronHandle {
         self.sender.send(msg)
     }
 
-    pub async fn get_collection_actor(
+    pub async fn get_or_spawn_col_actor(
         &self,
         col: String,
     ) -> Result<CollectionHandle, SinkronError> {
         let (sender, receiver) = oneshot::channel();
-        let get_msg = GetCollectionMessage { col, reply: sender };
-        self.send(SinkronActorMessage::GetCollection(get_msg))
+        let msg = GetOrSpawnCollectionMessage { col, reply: sender };
+        self.send(SinkronActorMessage::GetOrSpawnCollection(msg))
             .expect("SinkronActor shoudn't exit");
-        receiver.await.map_err(internal_error)?
+        receiver.await.expect("SinkronActor shoudn't exit")
     }
 }
