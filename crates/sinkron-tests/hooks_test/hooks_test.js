@@ -1,8 +1,6 @@
 const http = require("http")
 
-let CREATE_TRIGGER = undefined
-let UPDATE_TRIGGER = undefined
-let DELETE_TRIGGER = undefined
+let TRIGGER = undefined
 
 const readText = (req, cb) => {
     let body = ""
@@ -32,47 +30,18 @@ const server = http.createServer((req, res) => {
         return
     }
 
-    // Store trigger in variable
-    if (req.method === "POST" && req.url === "/create_trigger") {
-        console.log("Received create trigger")
+    if (req.method === "POST" && req.url === "/trigger") {
         readText(req, (text) => {
-            CREATE_TRIGGER = text
+            console.log("Received trigger: " + text)
+            TRIGGER = text
             res.end()
         })
         return
     }
 
-    if (req.method === "POST" && req.url === "/update_trigger") {
-        console.log("Received update trigger")
-        readText(req, (text) => {
-            UPDATE_TRIGGER = text
-            res.end()
-        })
-        return
-    }
-
-    if (req.method === "POST" && req.url === "/delete_trigger") {
-        console.log("Received delete trigger")
-        readText(req, (text) => {
-            DELETE_TRIGGER = text
-            res.end()
-        })
-        return
-    }
-
-    // Respond with last received trigger
-    if (req.method === "GET" && req.url === "/create_trigger_check") {
-        res.end(CREATE_TRIGGER)
-        return
-    }
-
-    if (req.method === "GET" && req.url === "/update_trigger_check") {
-        res.end(UPDATE_TRIGGER)
-        return
-    }
-
-    if (req.method === "GET" && req.url === "/delete_trigger_check") {
-        res.end(DELETE_TRIGGER)
+    if (req.method === "GET" && req.url === "/check_trigger") {
+        console.log("Check trigger")
+        res.end(TRIGGER)
         return
     }
 

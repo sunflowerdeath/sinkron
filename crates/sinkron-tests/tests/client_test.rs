@@ -10,7 +10,7 @@ use sinkron_common::permissions::Permissions;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
     CreateTrigger, DeleteDocument, Document, GetDocument, GetFileChunk, Group,
-    TriggerEvent, UpdateDocument, User,
+    TriggerEvent, TriggerPayload, UpdateDocument, User,
 };
 
 const API_URL: &'static str = "http://localhost:3000/api";
@@ -423,8 +423,6 @@ async fn test_files() {
     // TODO get file (full)
 }
 
-const TRIGGER_URL: &'static str = "https://test_trigger/";
-
 async fn create_doc(
     client: &SinkronClient,
     col: String,
@@ -469,6 +467,20 @@ async fn delete_doc(client: &SinkronClient, col: String, id: Uuid) -> Document {
     res.expect("Couldn't delete document")
 }
 
+const TRIGGER_URL: &'static str = "http://hooks_test/trigger";
+const CHECK_TRIGGER_URL: &'static str = "http://localhost:3001/check_trigger";
+
+async fn check_trigger() -> TriggerPayload {
+    // Wait before checking because trigger might have a delay
+    tokio::time::sleep(tokio::time::Duration::from_millis(75)).await;
+    reqwest::get(CHECK_TRIGGER_URL)
+        .await
+        .expect("Couldn't check trigger")
+        .json()
+        .await
+        .expect("Couldn't check trigger")
+}
+
 #[tokio::test]
 async fn test_triggers() {
     let client = SinkronClient::new(API_URL.to_string(), API_TOKEN.to_string());
@@ -491,7 +503,7 @@ async fn test_triggers() {
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Create,
-            url: "".to_string() + TRIGGER_URL + "create",
+            url: TRIGGER_URL.to_string(),
         })
         .await;
     let create_trigger_id = res.expect("Couldn't create trigger");
@@ -500,7 +512,7 @@ async fn test_triggers() {
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Update,
-            url: "".to_string() + TRIGGER_URL + "update",
+            url: TRIGGER_URL.to_string(),
         })
         .await;
     let update_trigger_id = res.expect("Couldn't create trigger");
@@ -509,7 +521,7 @@ async fn test_triggers() {
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Delete,
-            url: "".to_string() + TRIGGER_URL + "delete",
+            url: TRIGGER_URL.to_string(),
         })
         .await;
     let delete_trigger_id = res.expect("Couldn't create trigger");
@@ -518,18 +530,30 @@ async fn test_triggers() {
     let id = Uuid::new_v4();
     let loro_doc = new_test_doc();
     create_doc(&client, col.clone(), id, &loro_doc).await;
-    // TODO check create trigger
+
+    let trigger = check_trigger().await;
+    assert_eq!(trigger.doc_id, id);
+    assert_eq!(trigger.col_id, col);
+    assert_eq!(trigger.event, TriggerEvent::Create);
 
     // update document
     let vv = loro_doc.oplog_vv();
     loro_doc.get_text("update").insert(0, "Update!").unwrap();
     let update = loro_doc.export(ExportMode::updates(&vv)).unwrap();
     update_doc(&client, col.clone(), id, update).await;
-    // TODO check update trigger
+
+    let trigger = check_trigger().await;
+    assert_eq!(trigger.doc_id, id);
+    assert_eq!(trigger.col_id, col);
+    assert_eq!(trigger.event, TriggerEvent::Update);
 
     // delete document
     delete_doc(&client, col.clone(), id).await;
-    // TODO check delete trigger
+
+    let trigger = check_trigger().await;
+    assert_eq!(trigger.doc_id, id);
+    assert_eq!(trigger.col_id, col);
+    assert_eq!(trigger.event, TriggerEvent::Delete);
 
     // TODO delete triggers
 
