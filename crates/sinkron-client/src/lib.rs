@@ -12,7 +12,8 @@ use sinkron_common::error::SinkronError;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
     CreateTrigger, DeleteDocument, DeleteTrigger, Document, GetDocument,
-    GetFile, GetFileChunk, Group, Id, InitFileUpload, UpdateDocument, User,
+    GetFile, GetFileChunk, Group, Id, InitFileUpload, Trigger, UpdateDocument,
+    User,
 };
 
 #[derive(Debug)]
@@ -158,10 +159,8 @@ impl SinkronClient {
     pub async fn create_collection_trigger(
         &self,
         props: CreateTrigger,
-    ) -> Result<(), ClientError> {
-        // TODO return trigger / uuid
-        self.send_json_with_empty_response("create_collection_trigger", props)
-            .await
+    ) -> Result<Trigger, ClientError> {
+        self.send_json("create_collection_trigger", props).await
     }
 
     pub async fn delete_collection_trigger(

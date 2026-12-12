@@ -9,8 +9,8 @@ use sinkron_common::error::SinkronError;
 use sinkron_common::permissions::Permissions;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
-    CreateTrigger, DeleteDocument, Document, GetDocument, GetFileChunk, Group,
-    TriggerEvent, TriggerPayload, UpdateDocument, User,
+    CreateTrigger, DeleteDocument, DeleteTrigger, Document, GetDocument,
+    GetFileChunk, Group, TriggerEvent, TriggerPayload, UpdateDocument, User,
 };
 
 const API_URL: &'static str = "http://localhost:3000/api";
@@ -499,32 +499,32 @@ async fn test_triggers() {
     assert!(res.is_ok());
 
     // create triggers
-    let res = client
+    let create_trigger = client
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Create,
             url: TRIGGER_URL.to_string(),
         })
-        .await;
-    let create_trigger_id = res.expect("Couldn't create trigger");
+        .await
+        .expect("Couldn't create trigger");
 
-    let res = client
+    let update_trigger = client
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Update,
             url: TRIGGER_URL.to_string(),
         })
-        .await;
-    let update_trigger_id = res.expect("Couldn't create trigger");
+        .await
+        .expect("Couldn't create trigger");
 
-    let res = client
+    let delete_trigger = client
         .create_collection_trigger(CreateTrigger {
             col_id: col.clone(),
             event: TriggerEvent::Delete,
             url: TRIGGER_URL.to_string(),
         })
-        .await;
-    let delete_trigger_id = res.expect("Couldn't create trigger");
+        .await
+        .expect("Couldn't create trigger");
 
     // create document
     let id = Uuid::new_v4();
@@ -555,7 +555,26 @@ async fn test_triggers() {
     assert_eq!(trigger.col_id, col);
     assert_eq!(trigger.event, TriggerEvent::Delete);
 
-    // TODO delete triggers
-
-    // repeat and check that triggers not fired again
+    // delete triggers
+    client
+        .delete_collection_trigger(DeleteTrigger {
+            col_id: col.clone(),
+            id: create_trigger.id,
+        })
+        .await
+        .expect("Couldn't delete trigger");
+    client
+        .delete_collection_trigger(DeleteTrigger {
+            col_id: col.clone(),
+            id: update_trigger.id,
+        })
+        .await
+        .expect("Couldn't delete trigger");
+    client
+        .delete_collection_trigger(DeleteTrigger {
+            col_id: col.clone(),
+            id: delete_trigger.id,
+        })
+        .await
+        .expect("Couldn't delete trigger");
 }

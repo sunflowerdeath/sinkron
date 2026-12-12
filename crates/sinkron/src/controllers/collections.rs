@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
-    Collection, CreateCollection, CreateTrigger, DeleteTrigger,
+    Collection, CreateCollection, CreateTrigger, DeleteTrigger, Trigger,
 };
 
 use crate::actors::collection::{
@@ -63,7 +63,7 @@ impl CollectionsController {
     pub async fn create_trigger(
         &self,
         props: CreateTrigger,
-    ) -> Result<Uuid, SinkronError> {
+    ) -> Result<Trigger, SinkronError> {
         let CreateTrigger { col_id, event, url } = props;
         let col_actor =
             self.sinkron_actor.get_or_spawn_col_actor(col_id).await?;

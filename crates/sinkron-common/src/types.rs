@@ -63,8 +63,7 @@ pub struct TriggerPayload {
     pub event: TriggerEvent,
 }
 
-// TODO use with Into from models
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Trigger {
     pub id: Uuid,

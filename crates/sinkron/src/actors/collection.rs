@@ -92,7 +92,7 @@ pub struct DeleteMessage {
 pub struct CreateTriggerMessage {
     pub event: TriggerEvent,
     pub url: String,
-    pub reply: oneshot::Sender<Result<Uuid, SinkronError>>,
+    pub reply: oneshot::Sender<Result<Trigger, SinkronError>>,
 }
 
 pub struct DeleteTriggerMessage {
@@ -295,7 +295,7 @@ impl CollectionActor {
         &mut self,
         event: TriggerEvent,
         url: String,
-    ) -> Result<Uuid, SinkronError> {
+    ) -> Result<Trigger, SinkronError> {
         let mut conn = self.connect().await?;
         let id = Uuid::new_v4();
         let pg_event = match event {
@@ -303,19 +303,20 @@ impl CollectionActor {
             TriggerEvent::Update => models::TriggerEvent::Update,
             TriggerEvent::Delete => models::TriggerEvent::Delete,
         };
-        let trigger = models::Trigger {
+        let trigger_values = models::Trigger {
             id,
             col_id: self.id.clone(),
             event: pg_event,
             url,
         };
         let _ = diesel::insert_into(schema::triggers::table)
-            .values(&trigger)
+            .values(&trigger_values)
             .execute(&mut conn)
             .await
             .map_err(internal_error)?;
-        self.state.triggers.push(trigger.into());
-        Ok(id)
+        let trigger: Trigger = trigger_values.into();
+        self.state.triggers.push(trigger.clone());
+        Ok(trigger)
     }
 
     pub async fn delete_trigger(
@@ -350,7 +351,7 @@ impl CollectionActor {
         })
         .expect("Couldn't serialize trigger payload");
         // XXX
-        // More redundant implementation - to save events in to a table and 
+        // More redundant implementation - to save events in to a table and
         // fire trigger to check the queue and consume ALL unprocessed events.
         // Extra optimization - is to not fire immediately and batch multiple
         // events.
