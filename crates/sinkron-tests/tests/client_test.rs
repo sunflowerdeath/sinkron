@@ -9,8 +9,8 @@ use sinkron_common::error::SinkronError;
 use sinkron_common::permissions::Permissions;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
-    DeleteDocument, Document, GetDocument, GetFileChunk, Group, UpdateDocument,
-    User,
+    CreateTrigger, DeleteDocument, Document, GetDocument, GetFileChunk, Group,
+    TriggerEvent, UpdateDocument, User,
 };
 
 const API_URL: &'static str = "http://localhost:3000/api";
@@ -234,7 +234,7 @@ async fn test_documents() {
         .update_document(UpdateDocument {
             id,
             col: col.clone(),
-            content_update: Some(serialized_update),
+            content_update: Some(serialized_update.clone()),
             files_update: None,
         })
         .await;
@@ -257,15 +257,15 @@ async fn test_documents() {
         })
         .await;
     assert!(res.is_ok());
-    // TODO match deleted document
-    // let deleted_doc = res.expect("Couldn't delete document");
-    // assert!(matches!(
-    // deleted_doc,
-    // Document {
-    // id: an_id,
-    // content: None,
-    // ..
-    // } if id == an_id ));
+    let deleted_doc = res.expect("Couldn't delete document");
+    assert!(matches!(
+        deleted_doc,
+        Document {
+            id: an_id,
+            content: None,
+            ..
+        } if id == an_id
+    ));
 
     // delete already deleted
     let res = client
@@ -286,7 +286,7 @@ async fn test_documents() {
         .update_document(UpdateDocument {
             id,
             col,
-            content_update: Some("TODO".to_string()), // TODO actual update
+            content_update: Some(serialized_update),
             files_update: None,
         })
         .await;
@@ -421,4 +421,117 @@ async fn test_files() {
     );
 
     // TODO get file (full)
+}
+
+const TRIGGER_URL: &'static str = "https://test_trigger/";
+
+async fn create_doc(
+    client: &SinkronClient,
+    col: String,
+    id: Uuid,
+    content: &LoroDoc,
+) -> Document {
+    let res = client
+        .create_document(CreateDocument {
+            id,
+            col: col.clone(),
+            content: serialize_doc(&content),
+            files: Vec::new(),
+            permissions: None,
+        })
+        .await;
+    res.expect("Couldn't create document")
+}
+async fn update_doc(
+    client: &SinkronClient,
+    col: String,
+    id: Uuid,
+    update: Vec<u8>,
+) -> Document {
+    let serialized_update = BASE64_STANDARD.encode(update);
+    let res = client
+        .update_document(UpdateDocument {
+            id,
+            col: col.clone(),
+            content_update: Some(serialized_update.clone()),
+            files_update: None,
+        })
+        .await;
+    res.expect("Couldn't update document")
+}
+async fn delete_doc(client: &SinkronClient, col: String, id: Uuid) -> Document {
+    let res = client
+        .delete_document(DeleteDocument {
+            id,
+            col: col.clone(),
+        })
+        .await;
+    res.expect("Couldn't delete document")
+}
+
+#[tokio::test]
+async fn test_triggers() {
+    let client = SinkronClient::new(API_URL.to_string(), API_TOKEN.to_string());
+
+    let col = Uuid::new_v4().to_string();
+
+    // create collection
+    let res = client
+        .create_collection(CreateCollection {
+            id: col.clone(),
+            is_ref: false,
+            permissions: Permissions::empty().to_string(),
+            storage_limit: 10 * 1024 * 1024, // 10Mb
+        })
+        .await;
+    assert!(res.is_ok());
+
+    // create triggers
+    let res = client
+        .create_collection_trigger(CreateTrigger {
+            col_id: col.clone(),
+            event: TriggerEvent::Create,
+            url: "".to_string() + TRIGGER_URL + "create",
+        })
+        .await;
+    let create_trigger_id = res.expect("Couldn't create trigger");
+
+    let res = client
+        .create_collection_trigger(CreateTrigger {
+            col_id: col.clone(),
+            event: TriggerEvent::Update,
+            url: "".to_string() + TRIGGER_URL + "update",
+        })
+        .await;
+    let update_trigger_id = res.expect("Couldn't create trigger");
+
+    let res = client
+        .create_collection_trigger(CreateTrigger {
+            col_id: col.clone(),
+            event: TriggerEvent::Delete,
+            url: "".to_string() + TRIGGER_URL + "delete",
+        })
+        .await;
+    let delete_trigger_id = res.expect("Couldn't create trigger");
+
+    // create document
+    let id = Uuid::new_v4();
+    let loro_doc = new_test_doc();
+    create_doc(&client, col.clone(), id, &loro_doc).await;
+    // TODO check create trigger
+
+    // update document
+    let vv = loro_doc.oplog_vv();
+    loro_doc.get_text("update").insert(0, "Update!").unwrap();
+    let update = loro_doc.export(ExportMode::updates(&vv)).unwrap();
+    update_doc(&client, col.clone(), id, update).await;
+    // TODO check update trigger
+
+    // delete document
+    delete_doc(&client, col.clone(), id).await;
+    // TODO check delete trigger
+
+    // TODO delete triggers
+
+    // repeat and check that triggers not fired again
 }

@@ -1,4 +1,4 @@
 FROM node:22-alpine
 COPY . /app
 WORKDIR /app
-CMD node ./fake_auth.js
+CMD node ./hooks_test.js

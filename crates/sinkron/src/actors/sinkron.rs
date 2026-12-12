@@ -7,14 +7,13 @@ use tokio::select;
 use tokio::sync::{mpsc, oneshot};
 
 use sinkron_common::error::{SinkronError, internal_error};
-use sinkron_common::types::Collection;
+use sinkron_common::types::{Collection, Trigger};
 
 use crate::actors::client::ClientHandle;
 use crate::actors::collection::CollectionHandle;
 use crate::actors::supervisor::ExitCallback;
 use crate::controllers::SinkronControllers;
 use crate::db::{Db, DbConnection};
-use crate::models;
 use crate::repositories::CollectionRepo;
 
 pub struct ConnectMessage {
@@ -127,14 +126,18 @@ impl SinkronActor {
         };
         let mut conn = self.connect().await?;
         let col = CollectionRepo::get(&mut conn, id).await?;
-        let triggers = CollectionRepo::get_triggers(&mut conn, id).await?;
+        let triggers = CollectionRepo::get_triggers(&mut conn, id)
+            .await?
+            .into_iter()
+            .map(|t| t.into())
+            .collect();
         Ok(self.spawn_collection_actor(col.into(), triggers))
     }
 
     fn spawn_collection_actor(
         &mut self,
         col: Collection,
-        triggers: Vec<models::Trigger>,
+        triggers: Vec<Trigger>,
     ) -> CollectionHandle {
         let on_exit: ExitCallback = {
             let exit_sender = self.exit_channel.0.clone();

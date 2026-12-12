@@ -32,7 +32,7 @@ pub struct CreateCollection {
 
 // Triggers
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum TriggerEvent {
     Create,
@@ -53,6 +53,14 @@ pub struct CreateTrigger {
 pub struct DeleteTrigger {
     pub id: Uuid,
     pub col_id: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerPayload {
+    pub col_id: String,
+    pub doc_id: Uuid,
+    pub event: TriggerEvent,
 }
 
 // TODO use with Into from models

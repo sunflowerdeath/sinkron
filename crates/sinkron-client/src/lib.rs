@@ -196,9 +196,8 @@ impl SinkronClient {
     pub async fn delete_document(
         &self,
         props: DeleteDocument,
-    ) -> Result<(), ClientError> {
-        self.send_json_with_empty_response("delete_document", props)
-            .await
+    ) -> Result<Document, ClientError> {
+        self.send_json("delete_document", props).await
     }
 
     pub async fn create_group(&self, id: String) -> Result<(), ClientError> {

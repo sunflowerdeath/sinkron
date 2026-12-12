@@ -13,13 +13,15 @@ services:
             start_period: 3s
             timeout: 3s
 
-    fake_auth:
-        build: ./fake_auth
+    hooks_test:
+        build: ./hooks_test
 
     sinkron:
         build:
-          context: ../..
-          dockerfile: sinkron.Dockerfile
+            context: ../..
+            dockerfile: sinkron.Dockerfile
+            args:
+                - ENV=dev
         environment:
             SINKRON_CONFIG: >
                 {
@@ -50,7 +52,7 @@ services:
                         }
                     },
                     "publicApi": {
-                        "authUrl": "http://fake_auth/"
+                        "authUrl": "http://hooks_test/auth/"
                     },
                     "internalApi": {
                         "apiToken": "SINKRON_API_TOKEN"

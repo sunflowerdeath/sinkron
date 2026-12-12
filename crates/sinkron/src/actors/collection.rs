@@ -12,7 +12,7 @@ use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::permissions::{Action, Permissions};
 use sinkron_common::protocol::*;
 use sinkron_common::types::{
-    Collection, CreateTrigger, DeleteTrigger, Document, File, TriggerEvent,
+    Collection, Document, File, Trigger, TriggerEvent, TriggerPayload,
 };
 
 use crate::actors::client::ClientChannelSender;
@@ -21,6 +21,10 @@ use crate::controllers::SinkronControllers;
 use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::schema;
+
+// Collection actor performs document operations over single collection,
+// then replies back with results and also broadcasts messages to all
+// active subscribers of the collection.
 
 fn doc_from_model(doc: models::Document, files: Vec<models::File>) -> Document {
     Document {
@@ -34,10 +38,6 @@ fn doc_from_model(doc: models::Document, files: Vec<models::File>) -> Document {
         permissions: doc.permissions,
     }
 }
-
-// Collection actor performs document operations over single collection,
-// then replies back with results and also broadcasts messages to all
-// active subscribers of the collection.
 
 pub struct SyncResult {
     pub documents: Vec<Document>,
@@ -114,11 +114,11 @@ pub enum CollectionMessage {
 struct CollectionState {
     colrev: i64,
     permissions: Permissions,
-    triggers: Vec<models::Trigger>,
+    triggers: Vec<Trigger>,
 }
 
 impl CollectionState {
-    fn new(col: &Collection, triggers: Vec<models::Trigger>) -> Self {
+    fn new(col: &Collection, triggers: Vec<Trigger>) -> Self {
         Self {
             colrev: col.colrev,
             permissions: Permissions::parse_or_empty(&col.permissions),
@@ -292,7 +292,7 @@ impl CollectionActor {
     }
 
     async fn create_trigger(
-        &self,
+        &mut self,
         event: TriggerEvent,
         url: String,
     ) -> Result<Uuid, SinkronError> {
@@ -314,11 +314,14 @@ impl CollectionActor {
             .execute(&mut conn)
             .await
             .map_err(internal_error)?;
-        // TODO add trigger to state
+        self.state.triggers.push(trigger.into());
         Ok(id)
     }
 
-    pub async fn delete_trigger(&self, id: Uuid) -> Result<(), SinkronError> {
+    pub async fn delete_trigger(
+        &mut self,
+        id: Uuid,
+    ) -> Result<(), SinkronError> {
         let mut conn = self.connect().await?;
         let num = diesel::delete(schema::triggers::table)
             .filter(schema::triggers::id.eq(&id))
@@ -329,8 +332,39 @@ impl CollectionActor {
         if num == 0 {
             return Err(SinkronError::not_found("Trigger not found"));
         }
-        // TODO update collection state
+        self.state.triggers.retain(|trigger| trigger.id != id);
         Ok(())
+    }
+
+    pub fn fire_trigger(&self, event: TriggerEvent, doc_id: Uuid) {
+        let mut urls = Vec::new();
+        for trigger in &self.state.triggers {
+            if trigger.event == event {
+                urls.push(trigger.url.clone());
+            }
+        }
+        let payload = serde_json::to_string(&TriggerPayload {
+            col_id: self.id.clone(),
+            doc_id,
+            event,
+        })
+        .expect("Couldn't serialize trigger payload");
+        // XXX
+        // More redundant implementation - to save events in to a table and 
+        // fire trigger to check the queue and consume ALL unprocessed events.
+        // Extra optimization - is to not fire immediately and batch multiple
+        // events.
+        tokio::spawn(async move {
+            let client = reqwest::Client::new();
+            for url in urls {
+                let _ = client
+                    .post(url)
+                    .body(payload.clone())
+                    .timeout(std::time::Duration::from_secs(10))
+                    .send()
+                    .await;
+            }
+        });
     }
 
     async fn increment_colrev(
@@ -538,8 +572,7 @@ impl CollectionActor {
             updated_at: created_at,
         };
         self.broadcast(ServerMessage::Doc(msg));
-
-        // TODO fire create trigger
+        self.fire_trigger(TriggerEvent::Create, id);
 
         let doc = Document {
             id,
@@ -653,8 +686,7 @@ impl CollectionActor {
             colrev: next_colrev,
         };
         self.broadcast(ServerMessage::Delete(msg));
-
-        // TODO fire update trigger
+        self.fire_trigger(TriggerEvent::Delete, id);
 
         let deleted_doc = Document {
             id: doc.id,
@@ -780,8 +812,7 @@ impl CollectionActor {
             updated_at,
         };
         self.broadcast(ServerMessage::Update(msg));
-
-        // TODO fire update trigger
+        self.fire_trigger(TriggerEvent::Update, id);
 
         let serialized_new_content = next_content
             .unwrap_or_else(|| doc.content)
@@ -812,7 +843,7 @@ pub struct CollectionHandle {
 impl CollectionHandle {
     pub fn new(
         col: Collection,
-        triggers: Vec<models::Trigger>,
+        triggers: Vec<Trigger>,
         db: Db,
         controller: Arc<SinkronControllers>,
         on_exit: Option<ExitCallback>,

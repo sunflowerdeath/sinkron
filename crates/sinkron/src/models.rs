@@ -134,12 +134,22 @@ pub struct NewFileUpload {
     pub checksum: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, diesel::types::Enum)]
+#[derive(Debug, diesel::types::Enum)]
 #[diesel(sql_type = diesel::sql_types::Integer)]
 pub enum TriggerEvent {
     Create = 1,
     Update = 2,
     Delete = 3,
+}
+
+impl Into<sinkron_common::types::TriggerEvent> for TriggerEvent {
+    fn into(self) -> sinkron_common::types::TriggerEvent {
+        match self {
+            TriggerEvent::Create => sinkron_common::types::TriggerEvent::Create,
+            TriggerEvent::Delete => sinkron_common::types::TriggerEvent::Delete,
+            TriggerEvent::Update => sinkron_common::types::TriggerEvent::Update,
+        }
+    }
 }
 
 #[derive(Insertable, Identifiable, Selectable, Queryable, Associations)]
@@ -151,6 +161,23 @@ pub struct Trigger {
     pub col_id: String,
     pub event: TriggerEvent,
     pub url: String,
+}
+
+impl Into<sinkron_common::types::Trigger> for Trigger {
+    fn into(self) -> sinkron_common::types::Trigger {
+        let Trigger {
+            id,
+            col_id,
+            event,
+            url,
+        } = self;
+        sinkron_common::types::Trigger {
+            id,
+            col_id,
+            event: event.into(),
+            url,
+        }
+    }
 }
 
 #[derive(Identifiable, Selectable, Queryable, Associations)]
