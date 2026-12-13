@@ -5,16 +5,16 @@ use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
 use sinkron_client::SinkronClient;
 use sinkron_common::db::{DbConnection, DbConnectionManager};
 use sinkron_common::permissions::{Permissions, Role};
-use sinkron_common::types::CreateCollection;
-use uuid::Uuid;
+use sinkron_common::types::{CreateCollection, CreateTrigger, TriggerEvent};
 
 use crate::email::{EmailSender, SendEmailProps};
 use crate::error::{RequestError, internal_error};
 use crate::models;
-use crate::models::{AuthToken, User};
 use crate::schema;
 
 const OTP_MAX_ATTEMPTS: i16 = 3;
@@ -270,7 +270,8 @@ impl AuthController {
         let mut conn = self.db.get().await.map_err(internal_error)?;
         let token = schema::auth_tokens::table
             .filter(schema::auth_tokens::token.eq(token_uuid))
-            .first::<AuthToken>(&mut conn)
+            .select(models::AuthToken::as_select())
+            .first(&mut conn)
             .await
             .map_err(|err| match err {
                 diesel::NotFound => {
@@ -300,10 +301,11 @@ impl AuthController {
         &self,
         conn: &mut DbConnection,
         email: String,
-    ) -> Result<User, RequestError> {
+    ) -> Result<models::User, RequestError> {
         let res = schema::users::table
             .filter(schema::users::email.eq(email.clone()))
-            .first::<models::User>(conn)
+            .select(models::User::as_select())
+            .first(conn)
             .await
             .optional()
             .map_err(internal_error)?;
@@ -317,7 +319,7 @@ impl AuthController {
         &self,
         conn: &mut DbConnection,
         email: String,
-    ) -> Result<User, RequestError> {
+    ) -> Result<models::User, RequestError> {
         if !validate_email(&email) {
             return Err(RequestError::bad_request("Invalid email address"));
         }
@@ -348,11 +350,19 @@ impl AuthController {
         };
         self.sinkron_client
             .create_collection(CreateCollection {
-                id: col,
+                id: col.clone(),
                 is_ref: false,
                 // TODO adjust later
                 storage_limit: 100 * 1024 * 1024, // 100Mb
                 permissions: permissions.to_string(),
+            })
+            .await
+            .map_err(internal_error)?;
+        self.sinkron_client
+            .create_collection_trigger(CreateTrigger {
+                col_id: col,
+                event: TriggerEvent::Create,
+                url: "http://photon:8080/sinkron_create_trigger".to_string(),
             })
             .await
             .map_err(internal_error)?;

@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -62,14 +64,38 @@ impl RequestError {
     }
 }
 
+impl fmt::Display for RequestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let code_str = match self.code {
+            ErrorCode::BadRequest => "Bad Request",
+            ErrorCode::AuthFailed => "Auth Failed",
+            ErrorCode::NotFound => "Not found",
+            ErrorCode::Forbidden => "Forbidden",
+            ErrorCode::UnprocessableContent => "Unprocessable Content",
+            ErrorCode::InternalServerError => "Internal Server Error",
+        };
+        write!(f, "{}: {}", code_str, self.message)
+    }
+}
+
 /// Utility function for mapping any error into an Internal Server Error
 pub fn internal_error<E>(err: E) -> RequestError
 where
     E: std::error::Error,
 {
-    // error!("internal error: {:?}", err);
     RequestError {
         code: ErrorCode::InternalServerError,
         message: err.to_string(),
+    }
+}
+
+pub fn internal_error_with_msg<E>(msg: &str) -> impl FnOnce(E) -> RequestError
+where
+    E: std::error::Error,
+{
+    let msg = msg.to_owned(); // move an owned String into the closure
+    move |err| RequestError {
+        code: ErrorCode::InternalServerError,
+        message: format!("{msg}: {err}"),
     }
 }

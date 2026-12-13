@@ -1,7 +1,6 @@
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use tokio::sync::oneshot;
-use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{

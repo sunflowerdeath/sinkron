@@ -7,9 +7,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
+
 use sinkron_common::api_helpers::{
     err_response, get_header_value, json_response,
 };
+use sinkron_common::types::TriggerPayload;
 use uuid::Uuid;
 
 use crate::controllers::PhotonController;
@@ -35,18 +37,9 @@ impl PhotonApi {
 
         let public_router = Router::new()
             .route("/", get(root))
-            .route("/sinkron_auth/{token}", post(sinkron_auth))
             .route("/auth/issue_otp", post(issue_otp))
             .route("/auth/verify_otp", post(verify_otp))
             .with_state(self.controller.clone());
-
-        let testing_router: Router = if cfg!(feature = "testing") {
-            Router::new()
-                .route("/last_otp", get(last_otp))
-                .with_state(self.controller.clone())
-        } else {
-            Router::new()
-        };
 
         let protected_router = Router::new()
             .route("/profile", get(get_profile))
@@ -59,8 +52,15 @@ impl PhotonApi {
         Router::new()
             .merge(public_router)
             .merge(protected_router)
-            .nest("/__testing__", testing_router)
             .layer(cors)
+    }
+
+    pub fn internal_router(&self) -> Router {
+        Router::new()
+            .route("/last_otp", get(last_otp))
+            .route("/sinkron_auth/{token}", post(sinkron_auth))
+            .route("/sinkron_create_trigger", post(sinkron_create_trigger))
+            .with_state(self.controller.clone())
     }
 }
 
@@ -75,11 +75,7 @@ struct Id {
 }
 
 async fn root() -> &'static str {
-    if cfg!(feature = "testing") {
-        "Photon api, testing enabled"
-    } else {
-        "Photon api, testing disabled"
-    }
+    "Photon api"
 }
 
 async fn last_otp(State(controller): State<Arc<PhotonController>>) -> Response {
@@ -88,6 +84,25 @@ async fn last_otp(State(controller): State<Arc<PhotonController>>) -> Response {
         Ok(code) => (StatusCode::OK, code).into_response(),
         Err(err) => err_response(err),
     }
+}
+
+async fn sinkron_create_trigger(
+    State(controller): State<Arc<PhotonController>>,
+    Json(payload): Json<TriggerPayload>,
+) -> Response {
+    let TriggerPayload { col_id, doc_id, .. } = payload;
+    log::debug!("Received create trigger, doc_id: {}", doc_id);
+    tokio::spawn(async move {
+        let res = controller.photos.generate_previews(col_id, doc_id).await;
+        if let Err(err) = res {
+            log::debug!(
+                "Couldn't generate preview, doc_id: {}\n{}",
+                doc_id,
+                err
+            );
+        }
+    });
+    StatusCode::OK.into_response()
 }
 
 async fn issue_otp(

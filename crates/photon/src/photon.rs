@@ -9,6 +9,8 @@ use sinkron_common::db::{DbConfig, DbConnectionManager};
 use crate::api::PhotonApi;
 use crate::controllers::PhotonController;
 
+const INTERNAL_PORT: &'static str = "8080";
+
 pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 
 fn default_host() -> String {
@@ -63,9 +65,22 @@ impl Photon {
     pub async fn run(&self) {
         self.db.run_migrations(MIGRATIONS).await.unwrap();
 
-        let router = Router::new().nest("/api", self.api.router());
-        let host = format!("{}:{}", self.config.host, self.config.port);
-        let listener = tokio::net::TcpListener::bind(host).await.unwrap();
-        axum::serve(listener, router).await.unwrap();
+        let public_server = {
+            let router = Router::new().nest("/api", self.api.router());
+            let host = format!("{}:{}", self.config.host, self.config.port);
+            let listener = tokio::net::TcpListener::bind(host).await.unwrap();
+            axum::serve(listener, router)
+        };
+
+        let internal_server = {
+            let internal_router = self.api.internal_router();
+            let internal_host = format!("0.0.0.0:{}", INTERNAL_PORT);
+            let internal_listener =
+                tokio::net::TcpListener::bind(internal_host).await.unwrap();
+            axum::serve(internal_listener, internal_router)
+        };
+
+        // Try join returns if any future returns Err
+        _ = tokio::try_join!(public_server, internal_server);
     }
 }

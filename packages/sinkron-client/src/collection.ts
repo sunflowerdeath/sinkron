@@ -46,7 +46,7 @@ const FLUSH_MAX_WAIT = 2000
 const BACKUP_DELAY = 10000
 const BACKUP_MAX_WAIT = 20000
 
-export type ExtractData<T> = (doc: LoroDoc) => T
+export type ExtractData<T> = (doc: LoroDoc, files: Map<String, ItemFile>) => T
 
 type FileInitialValues = {
     props: FileProps
@@ -140,7 +140,7 @@ class Item<T> {
         if (this.local === null) {
             return undefined
         } else {
-            return this.extractData?.(this.local.content.doc)
+            return this.extractData?.(this.local.content.doc, this.local.files)
         }
     }
 
@@ -226,9 +226,11 @@ class SinkronCollection<T> {
     flushDebounced: ReturnType<typeof debounce>
 
     constructor(props: SinkronNewCollectionProps<T>) {
+        this.col = props.col
+        this.extractData = props.extractData
+        // errorHandler?: (msg: ServerMessage) => void
         this.client = props.client
         this.channel = props.channel
-        this.col = props.col
         this.store = props.store
         this.logger = props.logger
 

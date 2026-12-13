@@ -107,6 +107,20 @@ type AppStoreProps = {
     user: User
 }
 
+export enum PhotoStatus {
+    NotUploaded,
+    Uploaded,
+    Error,
+}
+
+export type PhotoExtractedData = {
+    status: PhotoStatus
+    localSourceUrl: string | undefined
+    original: { id: string; url: string } | undefined
+    timelinePreview: { id: string; url: string } | undefined
+    fullscreenPreview: { id: string; url: string } | undefined
+}
+
 // Store that handles main application state
 class AppStore {
     authStore: AuthStore
@@ -115,7 +129,7 @@ class AppStore {
     logger: Logger<string>
 
     client: SinkronClient
-    collection: SinkronCollection<void>
+    collection: SinkronCollection<PhotoExtractedData>
 
     userIsFetched = false
     stopFetchUser?: () => void
@@ -133,8 +147,63 @@ class AppStore {
             apiUrl: env.urls.sinkronApi,
             authToken: authStore.authToken!,
         })
+        const col = `users/${this.user.id}`
         this.collection = this.client.collection({
-            col: `users/${this.user.id}`,
+            col,
+            extractData: (doc, files) => {
+                let res: PhotoExtractedData = {
+                    status: PhotoStatus.NotUploaded,
+                    localSourceUrl: undefined,
+                    original: undefined,
+                    timelinePreview: undefined,
+                    fullscreenPreview: undefined,
+                }
+
+                let url = (id: string) =>
+                    env.urls.sinkronApi +
+                    `/files/get_file?colId=${col}&fileId=${id}`
+
+                let json = doc.toJSON()
+
+                if ("original" in json) {
+                    res.original = {
+                        id: json.original,
+                        url: url(json.original),
+                    }
+                }
+                if ("timeline_preview" in json) {
+                    res.timelinePreview = {
+                        id: json["timeline_preview"],
+                        url: url(json["timeline_preview"]),
+                    }
+                }
+                if ("fullscreen_preview" in json) {
+                    res.fullscreenPreview = {
+                        id: json["fullscreen_preview"],
+                        url: url(json["fullscreen_preview"]),
+                    }
+                }
+
+                let originalFile = res.original?.id
+                    ? files.get(res.original?.id)
+                    : files.values().next().value
+
+                if (originalFile) {
+                    if (originalFile.source !== null) {
+                        res.localSourceUrl = URL.createObjectURL(
+                            originalFile.source.file,
+                        )
+                    }
+                    if (originalFile.status.kind === "created") {
+                        res.status = PhotoStatus.Uploaded
+                    } else if (originalFile.status.kind === "failed") {
+                        res.status = PhotoStatus.Error
+                    }
+                }
+
+                console.log("EXTRACT", res)
+                return res
+            },
         })
 
         makeObservable(this, {

@@ -5,6 +5,7 @@ use base64::prelude::*;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use log::{debug, trace};
+use reqwest::header::CONTENT_TYPE;
 use tokio::sync::{mpsc, oneshot};
 use uuid::Uuid;
 
@@ -316,6 +317,7 @@ impl CollectionActor {
             .map_err(internal_error)?;
         let trigger: Trigger = trigger_values.into();
         self.state.triggers.push(trigger.clone());
+        log::trace!("col-{}: Created trigger, id: {}", self.id.clone(), id);
         Ok(trigger)
     }
 
@@ -334,6 +336,7 @@ impl CollectionActor {
             return Err(SinkronError::not_found("Trigger not found"));
         }
         self.state.triggers.retain(|trigger| trigger.id != id);
+        trace!("col-{}: Deleted trigger, id: {}", self.id.clone(), id);
         Ok(())
     }
 
@@ -355,15 +358,37 @@ impl CollectionActor {
         // fire trigger to check the queue and consume ALL unprocessed events.
         // Extra optimization - is to not fire immediately and batch multiple
         // events.
+        let col_id = self.id.clone();
         tokio::spawn(async move {
             let client = reqwest::Client::new();
             for url in urls {
-                let _ = client
-                    .post(url)
+                let res = client
+                    .post(url.clone())
+                    .header(CONTENT_TYPE, "application/json")
                     .body(payload.clone())
                     .timeout(std::time::Duration::from_secs(10))
                     .send()
                     .await;
+                match res {
+                    Ok(res) => {
+                        trace!(
+                            "col-{}: Fired trigger, url: {}, doc_id: {}, status: {}",
+                            col_id.clone(),
+                            url,
+                            doc_id,
+                            res.status()
+                        );
+                    }
+                    Err(e) => {
+                        trace!(
+                            "col-{}: Trigger error, url: {}, doc_id: {}\n{}",
+                            col_id.clone(),
+                            url,
+                            doc_id,
+                            e
+                        );
+                    }
+                };
             }
         });
     }

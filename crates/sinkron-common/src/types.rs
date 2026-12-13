@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::protocol::FilesUpdate;
+pub use crate::protocol::FilesUpdate;
 
 // Collections
 

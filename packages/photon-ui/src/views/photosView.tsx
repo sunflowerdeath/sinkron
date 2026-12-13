@@ -3,14 +3,13 @@ import { observer } from "mobx-react-lite"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { BlobFileSource, Item, ItemState, ItemFile } from "sinkron-client"
 
-import { env } from "../env"
-import { AppStore } from "../store"
+import { AppStore, PhotoExtractedData, PhotoStatus } from "../store"
 
 const SUPPORTED_TYPES = ["image/png", "image/jpeg"]
 
 type PhotoProps = {
     col: string
-    item: Item<void>
+    item: Item<PhotoExtractedData>
     size: number
     onDelete: () => void
 }
@@ -18,23 +17,13 @@ type PhotoProps = {
 const Photo = observer((props: PhotoProps) => {
     const { col, item, size, onDelete } = props
 
-    const file = item.local!.files.values().next().value!
-
-    const url = useMemo(() => {
-        if (file.source) {
-            return URL.createObjectURL(file.source.file)
-        } else {
-            return (
-                env.urls.sinkronApi +
-                `/files/get_file?colId=${col}&fileId=${file.props.id}`
-            )
-        }
-    }, [file])
-
+    let data = item.data!
+    console.log("DATA", data)
+    const url = data.timelinePreview?.url || data.localSourceUrl
     let color = "#666"
-    if (file.status.kind === "created") {
+    if (data.status === PhotoStatus.Uploaded) {
         color = "green"
-    } else if (file.status.kind === "failed") {
+    } else if (data.status === PhotoStatus.Error) {
         color = "red"
     }
 

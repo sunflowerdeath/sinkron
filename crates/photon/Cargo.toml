@@ -3,10 +3,6 @@ name = "photon"
 version = "0.1.0"
 edition = "2024"
 
-[features]
-default = []
-testing = []
-
 [dependencies]
 async-trait = "0.1.91"
 axum = { workspace = true }
@@ -26,3 +22,7 @@ rand = "0.10.2"
 tokio = { workspace = true } 
 tower-http = { version = "0.7.1", features = ["cors"] }
 uuid = { workspace = true }
+image = "0.25.10"
+bytes = "1.12.2"
+loro.workspace = true
+base64 = "0.23.1"

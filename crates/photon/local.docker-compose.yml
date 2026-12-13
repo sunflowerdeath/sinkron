@@ -77,7 +77,7 @@ services:
                         }
                     },
                     "publicApi": {
-                        "authUrl": "http://photon/api/sinkron_auth/"
+                        "authUrl": "http://photon:8080/sinkron_auth/"
                     },
                     "internalApi": {
                         "apiToken": "SINKRON_API_TOKEN"
@@ -129,8 +129,10 @@ services:
                         "token": "SINKRON_API_TOKEN"
                     }
                 }
+            RUST_LOG: photon=trace
         depends_on:
             postgres:
                 condition: service_healthy
         ports:
             - 80:80
+            - 8080:8080
