@@ -201,7 +201,6 @@ class AppStore {
                     }
                 }
 
-                console.log("EXTRACT", res)
                 return res
             },
         })

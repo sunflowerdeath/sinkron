@@ -421,7 +421,6 @@ class SinkronCollection<T> {
                     { id: item.id, fileId: props.id },
                     "Acknowledged creation of the local file",
                 )
-                console.log("SET IS CREATED")
                 localFile.isCreated = true
                 remote.files.set(localFile.props.id, localFile)
             } else {

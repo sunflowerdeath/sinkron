@@ -21,7 +21,6 @@ const Photo = observer((props: PhotoProps) => {
     const [location, navigate] = useLocation()
 
     let data = item.data!
-    console.log("DATA", data)
     const url = data.timelinePreview?.url || data.localSourceUrl
     let color = "#666"
     if (data.status === PhotoStatus.Uploaded) {
@@ -143,8 +142,6 @@ const PhotosView = observer((props: PhotosViewProps) => {
         observer.observe(element)
         return () => observer.disconnect()
     }, [])
-
-    console.log("RERENDER", width)
 
     const photos =
         width > 0 &&
