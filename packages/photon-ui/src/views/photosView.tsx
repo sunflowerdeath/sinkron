@@ -2,6 +2,7 @@ import { LoroDoc } from "loro-crdt"
 import { observer } from "mobx-react-lite"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { BlobFileSource, Item, ItemState, ItemFile } from "sinkron-client"
+import { useLocation } from "wouter"
 
 import { AppStore, PhotoExtractedData, PhotoStatus } from "../store"
 
@@ -16,6 +17,8 @@ type PhotoProps = {
 
 const Photo = observer((props: PhotoProps) => {
     const { col, item, size, onDelete } = props
+
+    const [location, navigate] = useLocation()
 
     let data = item.data!
     console.log("DATA", data)
@@ -52,7 +55,11 @@ const Photo = observer((props: PhotoProps) => {
                 height: size,
                 position: "relative",
             }}
-            onClick={onDelete}
+            onClick={() =>
+                navigate(`/photo/${item.id}`, {
+                    state: { background: location },
+                })
+            }
         >
             {status}
         </div>
@@ -108,9 +115,12 @@ const PhotosView = observer((props: PhotosViewProps) => {
             }
 
             const doc = new LoroDoc()
+            // const fileId = uuidv4() ??
+            // doc.getText("original", fileId)
             store.collection.create(doc, {
                 files: [
                     {
+                        // id,
                         contentType,
                         size: file.size,
                         source: new BlobFileSource(file),
