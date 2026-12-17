@@ -1,10 +1,12 @@
+use rand::distr::{Alphanumeric, SampleString};
 use reqwest::header::{HeaderMap, HeaderValue};
 use reqwest::{Body, Client, Response, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const PHOTON_URL: &'static str = "http://localhost:80/api/";
+const PHOTON_URL: &'static str = "http://localhost:80/api";
+const PHOTON_INTERNAL_URL: &'static str = "http://localhost:8080";
 
 enum Method {
     Get,
@@ -19,7 +21,6 @@ async fn send_api_reqwest<T: Into<Body>>(
 ) -> Response {
     let client = Client::new();
 
-    let url = "".to_string() + PHOTON_URL + url;
     let mut req = match method {
         Method::Get => client.get(url),
         Method::Post => client.post(url),
@@ -53,12 +54,20 @@ struct Otp {
 
 #[tokio::test]
 async fn test_auth() {
+    let rand_str = Alphanumeric
+        .sample_string(&mut rand::rng(), 6)
+        .to_lowercase();
+    let email = format!("{rand_str}@test.ru");
+
     // Issue an OTP
-    let email = "test@test.ru";
     let payload = json!({ "email": email }).to_string();
-    let res =
-        send_api_reqwest(Method::Post, "auth/issue_otp", None, Some(payload))
-            .await;
+    let res = send_api_reqwest(
+        Method::Post,
+        &format!("{PHOTON_URL}/auth/issue_otp"),
+        None,
+        Some(payload),
+    )
+    .await;
     assert!(res.status().is_success());
     let otp = res.json::<Otp>().await.expect("Couldn't parse response");
     assert_eq!(otp.email, email);
@@ -70,9 +79,13 @@ async fn test_auth() {
         "client_string": "test"
     })
     .to_string();
-    let res =
-        send_api_reqwest(Method::Post, "auth/verify_otp", None, Some(payload))
-            .await;
+    let res = send_api_reqwest(
+        Method::Post,
+        &format!("{PHOTON_URL}/auth/verify_otp"),
+        None,
+        Some(payload),
+    )
+    .await;
     assert!(!res.status().is_success());
     let val = res.json::<Value>().await.expect("Couldn't parse response");
     assert_eq!(
@@ -80,9 +93,9 @@ async fn test_auth() {
         "unprocessable_content"
     );
 
-    let url = "".to_string() + PHOTON_URL + "__testing__/last_otp";
+    // Get last OTP for testing
     let last_otp_res = Client::new()
-        .get(url)
+        .get(format!("{PHOTON_INTERNAL_URL}/last_otp"))
         .send()
         .await
         .expect("Couldn't send reqwest");
@@ -96,9 +109,13 @@ async fn test_auth() {
         "client_string": "test"
     })
     .to_string();
-    let res =
-        send_api_reqwest(Method::Post, "auth/verify_otp", None, Some(payload))
-            .await;
+    let res = send_api_reqwest(
+        Method::Post,
+        &format!("{PHOTON_URL}/auth/verify_otp"),
+        None,
+        Some(payload),
+    )
+    .await;
     assert!(res.status().is_success());
     let val = res.json::<Value>().await.expect("Couldn't parse response");
     let token = val["token"].as_str().expect("Couldn't get token");
@@ -106,10 +123,10 @@ async fn test_auth() {
 
     let invalid_token = Uuid::new_v4().to_string();
 
-    // get profile with invalid token should fail
+    // Get profile with invalid token should fail
     let res = send_api_reqwest::<String>(
         Method::Get,
-        "profile",
+        &format!("{PHOTON_URL}/profile"),
         Some(&invalid_token),
         None,
     )
@@ -121,10 +138,14 @@ async fn test_auth() {
         "auth_failed"
     );
 
-    // get profile with valid token should return profile
-    let res =
-        send_api_reqwest::<String>(Method::Get, "profile", Some(token), None)
-            .await;
+    // Get profile with valid token should return profile
+    let res = send_api_reqwest::<String>(
+        Method::Get,
+        &format!("{PHOTON_URL}/profile"),
+        Some(token),
+        None,
+    )
+    .await;
     assert!(res.status().is_success());
     let val = res.json::<Value>().await.expect("Couldn't parse response");
     let profile_user_id = val["id"].as_str().expect("Couldn't get user id");
@@ -133,7 +154,7 @@ async fn test_auth() {
     // sinkron_auth with invalid token should fail
     let res = send_api_reqwest::<String>(
         Method::Post,
-        &("sinkron_auth/".to_string() + &invalid_token),
+        &format!("{PHOTON_INTERNAL_URL}/sinkron_auth/{invalid_token}"),
         None,
         None,
     )
@@ -143,7 +164,7 @@ async fn test_auth() {
     // sinkron_auth with valid token should return user_id
     let res = send_api_reqwest::<String>(
         Method::Post,
-        &("sinkron_auth/".to_string() + &token),
+        &format!("{PHOTON_INTERNAL_URL}/sinkron_auth/{token}"),
         None,
         None,
     )

@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
-    File, GetFile, GetFileChunk, Id, InitFileUpload, UploadFileChunk,
+    File, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
 };
 
 use crate::actors::sinkron::SinkronHandle;
@@ -69,16 +69,11 @@ upload process.
 
 pub struct FilesController {
     db: Db,
-    sinkron_actor: SinkronHandle,
     storage_adapter: Box<dyn StorageAdapter + Send + Sync>,
 }
 
 impl FilesController {
-    pub fn new(
-        db: Db,
-        sinkron_actor: SinkronHandle,
-        config: StorageConfig,
-    ) -> Self {
+    pub fn new(db: Db, config: StorageConfig) -> Self {
         let storage_adapter: Box<dyn StorageAdapter + Send + Sync> =
             match config {
                 StorageConfig::S3(config) => Box::new(
@@ -91,7 +86,6 @@ impl FilesController {
             };
         FilesController {
             db,
-            sinkron_actor,
             storage_adapter,
         }
     }
@@ -108,7 +102,6 @@ impl FilesController {
             file_id,
             col_id,
             size,
-            checksum,
         } = props;
 
         let mut conn = self.connect().await?;
@@ -149,7 +142,6 @@ impl FilesController {
             file_id,
             col_id,
             size: size as i64,
-            checksum,
         };
         diesel::insert_into(schema::file_uploads::table)
             .values(&new_file_upload)
@@ -316,12 +308,7 @@ impl FilesController {
         let mut files = Vec::new();
 
         for file_upload in file_uploads {
-            let models::FileUpload {
-                file_id,
-                size,
-                checksum,
-                ..
-            } = file_upload;
+            let models::FileUpload { file_id, size, .. } = file_upload;
 
             // delete file upload entity
             let _ = diesel::delete(schema::file_uploads::table)
@@ -336,7 +323,6 @@ impl FilesController {
                 col_id: col_id.clone(),
                 doc_id,
                 size,
-                checksum: checksum.clone(),
             };
             diesel::insert_into(schema::files::table)
                 .values(&new_file)
@@ -344,12 +330,7 @@ impl FilesController {
                 .await
                 .map_err(internal_error)?;
 
-            files.push(File {
-                id: file_id,
-                size,
-                checksum,
-                content_type: "TODO".to_string(), // TODO content-type
-            });
+            files.push(File { id: file_id, size });
         }
 
         // update col used storage
@@ -571,7 +552,7 @@ impl StorageAdapter for S3StorageAdapter {
                     &file_upload_path,
                     part_number,
                     &upload_id,
-                    "application/octet-stream", // TODO content_type
+                    "application/octet-stream",
                 )
                 .await
                 .map_err(internal_error)?;
@@ -703,21 +684,19 @@ impl StorageAdapter for FsStorageAdapter {
             })?;
         }
 
-        // TODO check checksum
-
         Ok(())
     }
 
     async fn get_file_chunk(
         &self,
-        file_id: Uuid,
-        chunk_number: u32,
+        _file_id: Uuid,
+        _chunk_number: u32,
     ) -> Result<Bytes, SinkronError> {
         // TODO
         Err(SinkronError::internal("Not implemented"))
     }
 
-    async fn delete_file(&self, file_id: Uuid) -> Result<(), SinkronError> {
+    async fn delete_file(&self, _file_id: Uuid) -> Result<(), SinkronError> {
         Err(SinkronError::internal("Not implemented"))
     }
 }

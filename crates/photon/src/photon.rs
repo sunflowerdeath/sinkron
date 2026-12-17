@@ -39,6 +39,7 @@ pub struct PhotonConfig {
 pub struct Photon {
     config: PhotonConfig,
     db: DbConnectionManager,
+    #[allow(dead_code)]
     controller: Arc<PhotonController>,
     api: PhotonApi,
 }

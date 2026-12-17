@@ -70,11 +70,6 @@ struct IssueOtp {
     email: String,
 }
 
-#[derive(Deserialize)]
-struct Id {
-    id: Uuid,
-}
-
 async fn root() -> &'static str {
     "Photon api"
 }

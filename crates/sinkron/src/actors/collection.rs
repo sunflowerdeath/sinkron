@@ -353,11 +353,7 @@ impl CollectionActor {
             event,
         })
         .expect("Couldn't serialize trigger payload");
-        // XXX
-        // More redundant implementation - to save events in to a table and
-        // fire trigger to check the queue and consume ALL unprocessed events.
-        // Extra optimization - is to not fire immediately and batch multiple
-        // events.
+
         let col_id = self.id.clone();
         tokio::spawn(async move {
             let client = reqwest::Client::new();
@@ -860,6 +856,7 @@ impl CollectionActor {
 
 #[derive(Clone)]
 pub struct CollectionHandle {
+    #[allow(dead_code)]
     pub id: String,
     sender: mpsc::UnboundedSender<CollectionMessage>,
     #[allow(dead_code)]

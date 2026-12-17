@@ -8,7 +8,7 @@
     "type": "module",
     "scripts": {
         "lint": "oxlint -c oxlintrc.json src",
-        "build": "NODE_ENV=production rspack --config rspack.config.js",
+        "build": "NODE_ENV=production rspack",
         "dev": "rspack serve"
     },
     "dependencies": {
@@ -31,6 +31,7 @@
         "wouter": "^3.10.0"
     },
     "devDependencies": {
+        "@rsdoctor/core": "^2.0.4",
         "@rspack/cli": "^2.1.5",
         "@rspack/core": "^2.1.5",
         "@rspack/dev-server": "^2.1.0",

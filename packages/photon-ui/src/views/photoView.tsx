@@ -14,7 +14,7 @@ import { downloadFromUrl } from "../utils/downloadFromUrl"
 
 const photoStatusMap: Record<PhotoStatus, string> = {
     [PhotoStatus.NotUploaded]: "Not uploaded",
-    [PhotoStatus.Uploaded]: "Uploaded to server",
+    [PhotoStatus.Uploaded]: "Backed up",
     [PhotoStatus.Error]: "Upload error",
 }
 
@@ -113,8 +113,10 @@ const PhotoView = observer((props: PhotoViewProps) => {
     if (item && item.data) {
         let { urls, generated, size } = item.data
         let { original, fullscreenPreview, local } = urls
+
         let url = local || fullscreenPreview || original
         content = <PhotoImage url={url!} />
+
         actions = (
             <>
                 {original && (
@@ -134,15 +136,13 @@ const PhotoView = observer((props: PhotoViewProps) => {
             </>
         )
 
-        const createdDate = item.createdAt || item.localUpdatedAt
-        const createdStr =
-            createdDate && format(createdDate, "d MMM y 'at' H:mm:ss")
+        const date = item.createdAt || item.localUpdatedAt
+        const formattedDate = date && format(date, "E, d MMM y H:mm:ss")
 
         sidebar = showSidebar && (
             <div
                 style={{
                     width: 320,
-                    // background: "#666",
                     borderLeft: "2px solid #666",
                     flexShrink: 0,
                 }}
@@ -156,25 +156,16 @@ const PhotoView = observer((props: PhotoViewProps) => {
                         <Icon svg={closeSvg} />
                     </Button>
                 </Row>
-                <Col gap={10} style={{ padding: "0 10px" }}>
-                    <div>
-                        Created at:
-                        <br />
-                        {createdStr}
-                    </div>
-                    <div>
-                        Status:
-                        <br />
-                        {photoStatusMap[item.data.status]}
-                    </div>
+                <Col gap={16} style={{ padding: "8px 10px" }}>
                     {generated && (
                         <div>
-                            Image:
-                            <br />
-                            {generated.width} &times; {generated.height}
+                            {generated.width} &times; {generated.height} &bull;{" "}
+                            {generated.format.toUpperCase()}
                             {size && <> &bull; {formatSizeInMb(size)}</>}
                         </div>
                     )}
+                    {formattedDate && <div>{formattedDate}</div>}
+                    <div>{photoStatusMap[item.data.status]}</div>
                 </Col>
             </div>
         )

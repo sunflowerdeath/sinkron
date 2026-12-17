@@ -1,9 +1,8 @@
 import path from "node:path"
 
+import { RsdoctorRspackPlugin } from "@rsdoctor/core"
 import { defineConfig } from "@rspack/cli"
 import { rspack } from "@rspack/core"
-
-// const { BundleAnalyzerPlugin } = require("webpack-bundle-analyzer")
 
 const isProduction = process.env.NODE_ENV === "production"
 const isTauri = process.env.TAURI === "1"
@@ -65,9 +64,12 @@ const plugins = [
     }),
 ]
 
-// if (process.env.ANALYZE) {
-// plugins.push(new BundleAnalyzerPlugin())
-// }
+if (process.env.ANALYZE) {
+    plugins.push(
+        // @ts-ignore args error
+        new RsdoctorRspackPlugin(),
+    )
+}
 
 export default defineConfig({
     entry: {

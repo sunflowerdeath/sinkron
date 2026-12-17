@@ -52,7 +52,7 @@ pub struct Session {
     client_string: String,
 }
 
-fn validate_email(email: &str) -> bool {
+fn validate_email(_email: &str) -> bool {
     // TODO
     true
 }
@@ -120,7 +120,7 @@ impl AuthController {
         };
         let send_res = self.email_sender.send(send_props).await;
 
-        if let Err(send_err) = send_res {
+        if let Err(_send_err) = send_res {
             // TODO log send err
             return Err(RequestError::internal("Couldn't send email"));
         }

@@ -43,7 +43,6 @@ CREATE TABLE "file_uploads" (
     "created_at" timestamp with time zone NOT NULL DEFAULT now(),
     "col_id" text NOT NULL,
     "size" bigint NOT NULL,
-    "checksum" text NOT NULL,
     CONSTRAINT file_uploads_pk PRIMARY KEY ("id"),
     CONSTRAINT file_uploads_fk_col
         FOREIGN KEY ("col_id") REFERENCES "collections"("id") 
@@ -58,7 +57,6 @@ CREATE TABLE "files" (
     "col_id" text NOT NULL,
     "doc_id" uuid NOT NULL,
     "size" bigint NOT NULL,
-    "checksum" text NOT NULL,
     CONSTRAINT files_pk PRIMARY KEY ("id"),
     CONSTRAINT files_fk_col
         FOREIGN KEY ("col_id") REFERENCES "collections"("id") 

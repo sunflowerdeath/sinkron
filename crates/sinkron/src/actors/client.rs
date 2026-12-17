@@ -71,6 +71,7 @@ pub enum ClientActorMessage {
         channel: i32,
     },
     // Requests graceful stop
+    #[allow(dead_code)]
     Stop,
 }
 
@@ -550,6 +551,7 @@ impl ClientActor {
         true
     }
 
+    #[allow(dead_code)]
     async fn send_to_ws_many(
         &mut self,
         channel: i32,

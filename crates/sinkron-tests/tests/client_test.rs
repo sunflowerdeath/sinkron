@@ -410,7 +410,7 @@ async fn test_files() {
     let res = client
         .get_file_chunk(GetFileChunk {
             file_id,
-            col_id: col.clone(),
+            col_id: Some(col.clone()),
             chunk_number: 1,
         })
         .await;

@@ -260,7 +260,6 @@ impl SinkronClient {
             file_id,
             col_id: col_id.clone(),
             size,
-            checksum: "".to_string(),
         };
         self.send_json_with_empty_response("init_file_upload", init)
             .await?;

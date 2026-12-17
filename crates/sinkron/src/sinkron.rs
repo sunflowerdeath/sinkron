@@ -13,8 +13,8 @@ use crate::db::Db;
 pub struct Sinkron {
     config: SinkronConfig,
     db: Db,
-    actor: SinkronHandle,
-    controller: Arc<SinkronControllers>,
+    // actor: SinkronHandle,
+    // controller: Arc<SinkronControllers>,
     internal_api: SinkronApi,
     public_api: SinkronPublicApi,
 }
@@ -36,17 +36,14 @@ impl Sinkron {
 
         let internal_api =
             SinkronApi::new(controller.clone(), config.internal_api.clone());
-        let public_api = SinkronPublicApi::new(
-            config.public_api.clone(),
-            controller.clone(),
-            actor.clone(),
-        );
+        let public_api =
+            SinkronPublicApi::new(config.public_api.clone(), controller, actor);
 
         Self {
             db,
             config,
-            actor,
-            controller,
+            // actor,
+            // controller,
             internal_api,
             public_api,
         }

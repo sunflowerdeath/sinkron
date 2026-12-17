@@ -114,13 +114,13 @@ pub struct Member {
 #[derive(Selectable, Queryable)]
 #[diesel(table_name = schema::file_uploads)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
+#[allow(dead_code)]
 pub struct FileUpload {
     pub id: Uuid,
     pub file_id: Uuid,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub col_id: String,
     pub size: i64,
-    pub checksum: String,
 }
 
 #[derive(Insertable)]
@@ -131,7 +131,6 @@ pub struct NewFileUpload {
     pub file_id: Uuid,
     pub col_id: String,
     pub size: i64,
-    pub checksum: String,
 }
 
 #[derive(Debug, diesel::types::Enum)]
@@ -189,20 +188,12 @@ pub struct File {
     pub col_id: String,
     pub doc_id: Uuid,
     pub size: i64,
-    pub checksum: String,
 }
 
 impl Into<sinkron_common::types::File> for File {
     fn into(self) -> sinkron_common::types::File {
-        let File {
-            id, size, checksum, ..
-        } = self;
-        sinkron_common::types::File {
-            id,
-            size,
-            checksum,
-            content_type: "content_type".to_string(), // TODO content-type
-        }
+        let File { id, size, .. } = self;
+        sinkron_common::types::File { id, size }
     }
 }
 
@@ -214,5 +205,4 @@ pub struct NewFile {
     pub col_id: String,
     pub doc_id: Uuid,
     pub size: i64,
-    pub checksum: String,
 }

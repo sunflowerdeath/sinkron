@@ -11,7 +11,6 @@ use loro::{ExportMode, LoroDoc, LoroMap, LoroValue};
 use uuid::Uuid;
 
 use sinkron_client::SinkronClient;
-use sinkron_common::db::DbConnectionManager;
 use sinkron_common::types::{
     FilesUpdate, GetDocument, GetFile, UpdateDocument,
 };
@@ -19,7 +18,6 @@ use sinkron_common::types::{
 use crate::error::{RequestError, internal_error_with_msg};
 
 pub struct PhotosController {
-    db: DbConnectionManager,
     sinkron_client: Arc<SinkronClient>,
 }
 
@@ -39,17 +37,18 @@ fn loro_doc_from_base64(content: &str) -> Result<LoroDoc, String> {
 fn generate_jpeg_preview(
     img: &DynamicImage,
     max_size: u32,
+    quality: u8,
+    filter: FilterType,
 ) -> Result<Vec<u8>, RequestError> {
     let resized = if img.width() > max_size || img.height() > max_size {
         // DynamicImage::resize preserves aspect ratio and fits within the
         // max_size * max_size box
-        &img.resize(max_size, max_size, FilterType::Lanczos3)
+        &img.resize(max_size, max_size, filter)
     } else {
         img
     };
-
     let mut preview: Vec<u8> = Vec::new();
-    let encoder = JpegEncoder::new_with_quality(&mut preview, 80);
+    let encoder = JpegEncoder::new_with_quality(&mut preview, quality);
     resized
         .write_with_encoder(encoder)
         .map_err(internal_error_with_msg("Couldn't encode image"))?;
@@ -71,7 +70,7 @@ async fn decode_image(data: Bytes) -> Result<DecodeResult, RequestError> {
         return Err(RequestError::internal("Couldn't determine image format"));
     };
     let format_str = match format {
-        ImageFormat::Jpeg => "jpg".to_string(),
+        ImageFormat::Jpeg => "jpeg".to_string(),
         ImageFormat::Png => "png".to_string(),
         _ => {
             return Err(RequestError::internal("Unsupported image format"));
@@ -98,11 +97,8 @@ async fn decode_image(data: Bytes) -> Result<DecodeResult, RequestError> {
 }
 
 impl PhotosController {
-    pub fn new(
-        db: DbConnectionManager,
-        sinkron_client: Arc<SinkronClient>,
-    ) -> Self {
-        Self { db, sinkron_client }
+    pub fn new(sinkron_client: Arc<SinkronClient>) -> Self {
+        Self { sinkron_client }
     }
 
     pub async fn generate_previews(
@@ -144,8 +140,14 @@ impl PhotosController {
         let decoded = decode_image(original).await?;
 
         // Generate previews
-        let fullscreen_preview = generate_jpeg_preview(&decoded.img, 2560)?;
-        let timeline_preview = generate_jpeg_preview(&decoded.img, 512)?;
+        let fullscreen_preview = generate_jpeg_preview(
+            &decoded.img,
+            2560,
+            80,
+            FilterType::Lanczos3,
+        )?;
+        let timeline_preview =
+            generate_jpeg_preview(&decoded.img, 384, 80, FilterType::Triangle)?;
 
         // Upload files
         // TODO should ignore remaining space

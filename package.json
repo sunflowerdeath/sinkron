@@ -5,7 +5,9 @@
     "description": "",
     "license": "Unlicense",
     "author": "sunflowerdeath",
-    "scripts": {},
+    "scripts": {
+        "build": "pnpm --F=photon-ui... build"
+    },
     "dependencies": {},
     "devDependencies": {
         "oxfmt": "^0.60.0",

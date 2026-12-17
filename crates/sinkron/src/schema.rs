@@ -31,7 +31,6 @@ diesel::table! {
         created_at -> Timestamptz,
         col_id -> Text,
         size -> Int8,
-        checksum -> Text,
     }
 }
 
@@ -41,7 +40,6 @@ diesel::table! {
         col_id -> Text,
         doc_id -> Uuid,
         size -> Int8,
-        checksum -> Text,
     }
 }
 

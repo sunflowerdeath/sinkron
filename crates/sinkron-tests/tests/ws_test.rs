@@ -654,7 +654,6 @@ async fn test_files() {
         "colId": col.clone(),
         "fileId": file_id,
         "size": 1024 * 1024 * 20, // 20 Mb
-        "checksum": "", // TODO checksum
     })
     .to_string();
     let res =
@@ -685,7 +684,6 @@ async fn test_files() {
         "colId": col.clone(),
         "fileId": file_id,
         "size": file_size,
-        "checksum": "", // TODO checksum
     })
     .to_string();
     let res =
@@ -828,7 +826,6 @@ async fn test_files() {
         "colId": col.clone(),
         "fileId": new_file_id,
         "size": new_file_size,
-        "checksum": "", // TODO checksum
     })
     .to_string();
     let res =

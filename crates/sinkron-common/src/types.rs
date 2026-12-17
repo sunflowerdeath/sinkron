@@ -79,8 +79,6 @@ pub struct Trigger {
 pub struct File {
     pub id: Uuid,
     pub size: i64,
-    pub checksum: String,
-    pub content_type: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -150,7 +148,6 @@ pub struct InitFileUpload {
     pub file_id: Uuid,
     pub col_id: String,
     pub size: u64,
-    pub checksum: String,
 }
 
 #[derive(Serialize, Deserialize)]

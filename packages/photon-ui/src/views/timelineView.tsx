@@ -69,7 +69,7 @@ const calcColumnWidth = (containerWidth: number) => {
     const gap = 20
     const minWidth = 200
     const minColumns = 2
-    const maxColumns = 6
+    const maxColumns = 4
     let columns = Math.ceil((containerWidth + gap) / (minWidth + gap))
     columns = Math.max(Math.min(columns, maxColumns), minColumns)
     return (containerWidth - (columns - 1) * gap) / columns

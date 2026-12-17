@@ -6,7 +6,7 @@ use sinkron_common::types::{
 };
 
 use crate::actors::collection;
-use crate::actors::collection::{CollectionHandle, CollectionMessage};
+use crate::actors::collection::CollectionMessage;
 use crate::actors::sinkron::SinkronHandle;
 
 pub struct DocumentsController {

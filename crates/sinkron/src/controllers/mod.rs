@@ -26,14 +26,10 @@ impl SinkronControllers {
             ),
             collections: collections::CollectionsController::new(
                 db.clone(),
-                sinkron_actor.clone(),
+                sinkron_actor,
             ),
             groups: groups::GroupsController::new(db.clone()),
-            files: files::FilesController::new(
-                db,
-                sinkron_actor,
-                storage_config,
-            ),
+            files: files::FilesController::new(db, storage_config),
         }
     }
 }

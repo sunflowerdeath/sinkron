@@ -22,12 +22,8 @@ impl PhotonController {
     ) -> Self {
         let fake_sender = Arc::new(FakeEmailSender {});
         Self {
-            auth: AuthController::new(
-                db.clone(),
-                fake_sender,
-                sinkron_client.clone(),
-            ),
-            photos: PhotosController::new(db, sinkron_client),
+            auth: AuthController::new(db, fake_sender, sinkron_client.clone()),
+            photos: PhotosController::new(sinkron_client),
         }
     }
 }

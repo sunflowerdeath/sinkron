@@ -27,7 +27,6 @@ pub enum SinkronError {
     FileNotFound { file_id: Uuid },
     FileMissingChunks { file_id: Uuid },
     FileTooLarge { file_id: Uuid },
-    FileInvalidChecksum { file_id: Uuid }, // TODO not used
 }
 
 impl fmt::Display for SinkronError {
@@ -74,9 +73,6 @@ impl fmt::Display for SinkronError {
             }
             SinkronError::FileTooLarge { file_id } => {
                 write!(f, "File too large: {}", file_id)
-            }
-            SinkronError::FileInvalidChecksum { file_id } => {
-                write!(f, "File invalid checksum: {}", file_id)
             }
         }
     }

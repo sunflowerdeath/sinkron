@@ -5,8 +5,6 @@ type InitFileUpload = {
     colId: string
     fileId: string
     size: number
-    // TODO checksum: string
-    // TODO contentType: string
 }
 
 type UploadFileChunk = {
@@ -115,10 +113,7 @@ class FileApi {
                 "content-type": "application/json",
                 [AUTH_HEADER]: this.authToken,
             },
-            body: JSON.stringify({
-                ...props,
-                checksum: "TODO",
-            }),
+            body: JSON.stringify(props),
         })
         let result = await sendApiRequest(request)
         if (!result.isOk) return result
