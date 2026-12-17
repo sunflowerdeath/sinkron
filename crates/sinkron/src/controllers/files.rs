@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
-    File, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
+    File, GetFile, GetFileChunk, Id, InitFileUpload, UploadFileChunk,
 };
 
 use crate::actors::sinkron::SinkronHandle;
@@ -203,13 +203,14 @@ impl FilesController {
     async fn find_file_entity(
         &self,
         conn: &mut DbConnection,
-        col_id: &str,
-        file_id: Uuid,
+        id: Uuid,
+        col_id: Option<String>,
     ) -> Result<models::File, SinkronError> {
-        schema::files::table
-            .find(file_id)
-            .filter(schema::files::col_id.eq(col_id))
-            .first::<models::File>(conn)
+        let mut req = schema::files::table.find(id).into_boxed();
+        if let Some(col_id) = col_id {
+            req = req.filter(schema::files::col_id.eq(col_id));
+        }
+        req.first::<models::File>(conn)
             .await
             .map_err(|err| match err {
                 diesel::NotFound => SinkronError::not_found("File not found"),
@@ -227,7 +228,7 @@ impl FilesController {
             chunk_number,
         } = props;
         let mut conn = self.connect().await?;
-        let file = self.find_file_entity(&mut conn, &col_id, file_id).await?;
+        let file = self.find_file_entity(&mut conn, file_id, col_id).await?;
         let chunks_count = calc_chunks_count(file.size as u64);
         if chunk_number == 0 || chunk_number > chunks_count {
             return Err(SinkronError::unprocessable("Invalid chunk number"));
@@ -241,9 +242,9 @@ impl FilesController {
         &self,
         props: GetFile,
     ) -> Result<Bytes, SinkronError> {
-        let GetFile { col_id, file_id } = props;
+        let GetFile { file_id, col_id } = props;
         let mut conn = self.connect().await?;
-        let file = self.find_file_entity(&mut conn, &col_id, file_id).await?;
+        let file = self.find_file_entity(&mut conn, file_id, col_id).await?;
         let chunks_count = calc_chunks_count(file.size as u64);
         if chunks_count > 1 {
             return Err(SinkronError::unprocessable(

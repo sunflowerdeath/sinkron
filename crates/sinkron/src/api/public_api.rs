@@ -1,13 +1,17 @@
 use std::sync::Arc;
+use std::sync::LazyLock;
+
+use regex::Regex;
+use uuid::Uuid;
 
 use axum::{
     Json, Router,
     body::Bytes,
     extract::{
-        DefaultBodyLimit, Query, Request, State,
+        DefaultBodyLimit, Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::HeaderValue,
+    http::{HeaderValue, header},
     middleware,
     response::Response,
     routing::{any, get, post},
@@ -16,6 +20,7 @@ use axum_extra::extract::cookie::CookieJar;
 use log::debug;
 use serde::Deserialize;
 use tower_http::cors::{Any, CorsLayer};
+use tower_http::set_header::SetResponseHeaderLayer;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::protocol::{ServerMessage, serialize_with_channel_prefix};
@@ -61,6 +66,10 @@ impl SinkronPublicApi {
             .allow_methods(Any)
             .allow_headers(Any);
 
+        let cache_layer = SetResponseHeaderLayer::overriding(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=31536000, immutable"),
+        );
         let files_routes = Router::new()
             .route("/init_file_upload", post(init_file_upload))
             .route(
@@ -68,8 +77,8 @@ impl SinkronPublicApi {
                 post(upload_file_chunk)
                     .layer(DefaultBodyLimit::max(CHUNK_SIZE as usize)),
             )
-            .route("/get_file_chunk", post(get_file_chunk))
-            .route("/get_file", get(get_file))
+            .route("/get_file_chunk", post(get_file_chunk).layer(cache_layer))
+            .route("/{filename}", get(get_file))
             .layer(middleware::from_fn_with_state(
                 self.clone(),
                 auth_middleware,
@@ -193,7 +202,6 @@ async fn upload_file_chunk(
     json_response(res)
 }
 
-// TODO use query too?
 async fn get_file_chunk(
     State(state): State<SinkronPublicApi>,
     Json(payload): Json<GetFileChunk>,
@@ -203,11 +211,32 @@ async fn get_file_chunk(
     bin_response(res)
 }
 
+static FILE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^([^\s.]+)(?:\.([^\s.]+))?$").unwrap());
+
+fn parse_filename(input: String) -> Option<Uuid> {
+    let Some(captures) = FILE_RE.captures(&input) else {
+        return None;
+    };
+    let filename = captures.get(1)?.as_str();
+    match Uuid::parse_str(filename) {
+        Ok(id) => Some(id),
+        Err(_) => None,
+    }
+}
+
 async fn get_file(
     State(state): State<SinkronPublicApi>,
-    Query(payload): Query<GetFile>,
+    Path(filename): Path<String>,
 ) -> Response {
+    let Some(file_id) = parse_filename(filename) else {
+        return err_response(SinkronError::bad_request("Invalid filename"));
+    };
     // TODO check user permissions in collection
-    let res = state.controller.files.get_file(payload).await;
+    let props = GetFile {
+        file_id,
+        col_id: None,
+    };
+    let res = state.controller.files.get_file(props).await;
     bin_response(res)
 }

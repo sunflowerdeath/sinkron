@@ -1,19 +1,16 @@
 import { observer } from "mobx-react-lite"
 import { Switch, Route, Redirect, useLocation } from "wouter"
 
-import { AppStore } from "../store"
+import { usePhotonStore } from "../store"
 import { Button, LinkButton } from "../ui"
 import { AlbumsView } from "./albumsView"
-import { PhotosView } from "./photosView"
 import { PhotoView } from "./photoView"
+import { TimelineView } from "./timelineView"
 
-type MainViewProps = {
-    store: AppStore
-}
-
-const MainView = observer((props: MainViewProps) => {
+const MainView = observer(() => {
     const [location, navigate] = useLocation()
-    const { store } = props
+
+    const store = usePhotonStore()!
 
     const background = window.history.state?.background
 
@@ -61,7 +58,7 @@ const MainView = observer((props: MainViewProps) => {
             }}
         >
             <Switch location={background || location}>
-                <Route path="/" children={() => <PhotosView store={store} />} />
+                <Route path="/" children={() => <TimelineView />} />
                 <Route path="/albums" children={() => <AlbumsView />} />
                 <Route path="/photo/:id" />
                 <Redirect to="/" />
@@ -86,7 +83,7 @@ const MainView = observer((props: MainViewProps) => {
                             background: "black",
                         }}
                     >
-                        <PhotoView store={store} id={params.id} />
+                        <PhotoView id={params.id} />
                     </div>
                 )}
             </Route>

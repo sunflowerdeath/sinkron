@@ -18,6 +18,7 @@ env_logger = "0.11.8"
 log = { workspace = true } 
 loro = { workspace = true }
 lru = "0.16.3"
+regex = "1.13.2"
 reqwest = { workspace = true } 
 rust-s3 = {
     version = "0.37.2",
@@ -28,5 +29,5 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sinkron-common = { path = "../sinkron-common" }
 tokio = { workspace = true }
-tower-http = { version = "0.7.1", features = ["cors"] }
+tower-http = { version = "0.7.1", features = ["cors", "set-header"] }
 uuid = { workspace = true }

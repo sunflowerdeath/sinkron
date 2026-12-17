@@ -2,10 +2,12 @@ const CHUNK_SIZE = 5 * 1024 * 1024 // 5Mb
 
 export interface FileSource {
     getChunk(chunk: number): Promise<Blob | null>
+    url(): string
 }
 
 class BlobFileSource implements FileSource {
     file: File
+    cachedUrl: string | undefined
 
     constructor(file: File) {
         this.file = file
@@ -26,6 +28,13 @@ class BlobFileSource implements FileSource {
         let end = Math.min(start + CHUNK_SIZE, this.file.size)
         let slice = this.file.slice(start, end)
         return new Blob([await slice.arrayBuffer()])
+    }
+
+    url() {
+        if (this.cachedUrl === undefined) {
+            this.cachedUrl = URL.createObjectURL(this.file)
+        }
+        return this.cachedUrl
     }
 }
 

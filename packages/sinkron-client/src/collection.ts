@@ -46,7 +46,7 @@ const FLUSH_MAX_WAIT = 2000
 const BACKUP_DELAY = 10000
 const BACKUP_MAX_WAIT = 20000
 
-export type ExtractData<T> = (doc: LoroDoc, files: Map<String, ItemFile>) => T
+export type ExtractData<T> = (doc: LoroDoc, files: Map<string, ItemFile>) => T
 
 type FileInitialValues = {
     props: FileProps

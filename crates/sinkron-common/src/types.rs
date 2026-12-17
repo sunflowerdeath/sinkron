@@ -164,14 +164,14 @@ pub struct UploadFileChunk {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GetFileChunk {
-    pub col_id: String,
     pub file_id: Uuid,
+    pub col_id: Option<String>,
     pub chunk_number: u32,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GetFile {
-    pub col_id: String,
     pub file_id: Uuid,
+    pub col_id: Option<String>,
 }

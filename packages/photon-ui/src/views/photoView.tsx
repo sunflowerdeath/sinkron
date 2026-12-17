@@ -3,12 +3,14 @@ import closeSvg from "@material-design-icons/svg/outlined/close.svg"
 import { format } from "date-fns"
 import { observer } from "mobx-react-lite"
 import { useLocalObservable } from "mobx-react-lite"
-import { useState, useMemo, useEffect } from "react"
+import { useState, useEffect } from "react"
 import { CollectionStatus } from "sinkron-client"
 import { Redirect, useLocation } from "wouter"
 
-import { AppStore, PhotoStatus } from "../store"
+import { usePhotonStore } from "../store"
+import { PhotoStatus } from "../store/photonStore"
 import { Button, Icon, Row, Col } from "../ui"
+import { downloadFromUrl } from "../utils/downloadFromUrl"
 
 const photoStatusMap: Record<PhotoStatus, string> = {
     [PhotoStatus.NotUploaded]: "Not uploaded",
@@ -71,12 +73,18 @@ const PhotoImage = observer((props: PhotoImageProps) => {
 })
 
 type PhotoViewProps = {
-    store: AppStore
     id: string
 }
 
+const formatSizeInMb = (sizeInBytes: number, decimals = 1) => {
+    const mbs = sizeInBytes / (1024 * 1024)
+    return `${mbs.toFixed(decimals)} MB`
+}
+
 const PhotoView = observer((props: PhotoViewProps) => {
-    const { store, id } = props
+    const { id } = props
+
+    const store = usePhotonStore()!
     const [showSidebar, setShowSidebar] = useState(false)
 
     const [_location, navigate] = useLocation()
@@ -103,16 +111,22 @@ const PhotoView = observer((props: PhotoViewProps) => {
 
     let content, actions, sidebar
     if (item && item.data) {
-        let { original, fullscreenPreview, localSourceUrl } = item.data
-        let url = fullscreenPreview
-            ? fullscreenPreview.url
-            : original
-              ? original.url
-              : localSourceUrl
+        let { urls, generated, size } = item.data
+        let { original, fullscreenPreview, local } = urls
+        let url = local || fullscreenPreview || original
         content = <PhotoImage url={url!} />
         actions = (
             <>
-                <Button kind="transparent">Download</Button>
+                {original && (
+                    <Button
+                        kind="transparent"
+                        onClick={() => {
+                            downloadFromUrl(original)
+                        }}
+                    >
+                        Download
+                    </Button>
+                )}
                 <Button kind="transparent" onClick={() => setShowSidebar(true)}>
                     Info
                 </Button>
@@ -153,6 +167,14 @@ const PhotoView = observer((props: PhotoViewProps) => {
                         <br />
                         {photoStatusMap[item.data.status]}
                     </div>
+                    {generated && (
+                        <div>
+                            Image:
+                            <br />
+                            {generated.width} &times; {generated.height}
+                            {size && <> &bull; {formatSizeInMb(size)}</>}
+                        </div>
+                    )}
                 </Col>
             </div>
         )

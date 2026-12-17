@@ -1,27 +1,27 @@
 import { LoroDoc } from "loro-crdt"
 import { observer } from "mobx-react-lite"
-import { useState, useRef, useEffect, useMemo } from "react"
-import { BlobFileSource, Item, ItemState, ItemFile } from "sinkron-client"
+import { useState, useRef, useEffect } from "react"
+import { BlobFileSource, Item } from "sinkron-client"
 import { useLocation } from "wouter"
 
-import { AppStore, PhotoExtractedData, PhotoStatus } from "../store"
+import { usePhotonStore } from "../store"
+import { PhotoData, PhotoStatus } from "../store/photonStore"
 
 const SUPPORTED_TYPES = ["image/png", "image/jpeg"]
 
-type PhotoProps = {
-    col: string
-    item: Item<PhotoExtractedData>
+type TimelinePhotoProps = {
+    item: Item<PhotoData>
     size: number
     onDelete: () => void
 }
 
-const Photo = observer((props: PhotoProps) => {
-    const { col, item, size, onDelete } = props
+const TimelinePhoto = observer((props: TimelinePhotoProps) => {
+    const { item, size, onDelete } = props
 
     const [location, navigate] = useLocation()
 
     let data = item.data!
-    const url = data.timelinePreview?.url || data.localSourceUrl
+    const url = data.urls.local || data.urls.timelinePreview
     let color = "#666"
     if (data.status === PhotoStatus.Uploaded) {
         color = "green"
@@ -75,12 +75,8 @@ const calcColumnWidth = (containerWidth: number) => {
     return (containerWidth - (columns - 1) * gap) / columns
 }
 
-type PhotosViewProps = {
-    store: AppStore
-}
-
-const PhotosView = observer((props: PhotosViewProps) => {
-    const { store } = props
+const TimelineView = observer(() => {
+    const store = usePhotonStore()!
     const [isDragging, setIsDragging] = useState(false)
 
     const onDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
@@ -114,6 +110,7 @@ const PhotosView = observer((props: PhotosViewProps) => {
             }
 
             const doc = new LoroDoc()
+            doc.getMap("root")
             // const fileId = uuidv4() ??
             // doc.getText("original", fileId)
             store.collection.create(doc, {
@@ -147,8 +144,7 @@ const PhotosView = observer((props: PhotosViewProps) => {
         width > 0 &&
         Array.from(store.collection.items.values()).map((item) => {
             return item.local === null ? null : (
-                <Photo
-                    col={store.collection.col}
+                <TimelinePhoto
                     key={item.id}
                     item={item}
                     size={width}
@@ -182,4 +178,4 @@ const PhotosView = observer((props: PhotosViewProps) => {
     )
 })
 
-export { PhotosView }
+export { TimelineView }

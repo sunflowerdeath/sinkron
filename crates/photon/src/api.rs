@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use tower_http::cors::{Any, CorsLayer};
 
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, StatusCode};
@@ -7,6 +6,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router, middleware};
 use serde::Deserialize;
+use tokio::time::Instant;
+use tower_http::cors::{Any, CorsLayer};
 
 use sinkron_common::api_helpers::{
     err_response, get_header_value, json_response,
@@ -93,14 +94,24 @@ async fn sinkron_create_trigger(
     let TriggerPayload { col_id, doc_id, .. } = payload;
     log::debug!("Received create trigger, doc_id: {}", doc_id);
     tokio::spawn(async move {
+        let start = Instant::now();
         let res = controller.photos.generate_previews(col_id, doc_id).await;
-        if let Err(err) = res {
-            log::debug!(
-                "Couldn't generate preview, doc_id: {}\n{}",
-                doc_id,
-                err
-            );
-        }
+        match res {
+            Err(err) => {
+                log::debug!(
+                    "Couldn't generate preview, doc_id: {}\n{}",
+                    doc_id,
+                    err
+                );
+            }
+            Ok(()) => {
+                log::trace!(
+                    "Previews generated for doc: {} in {}ms",
+                    doc_id,
+                    start.elapsed().as_millis()
+                );
+            }
+        };
     });
     StatusCode::OK.into_response()
 }
