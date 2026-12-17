@@ -1,9 +1,16 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use async_trait::async_trait;
+use axum::{
+    body::Body,
+    http::{StatusCode, header},
+    response::Response,
+};
 use bytes::Bytes;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use futures::{Stream, StreamExt, stream};
 use s3;
 use serde::Deserialize;
 use tokio::fs;
@@ -16,7 +23,7 @@ use sinkron_common::types::{
     File, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
 };
 
-use crate::actors::sinkron::SinkronHandle;
+use crate::api::helpers::err_response;
 use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::repositories::CollectionRepo;
@@ -230,20 +237,48 @@ impl FilesController {
             .await
     }
 
-    pub async fn get_file(
-        &self,
+    pub async fn get_file_stream(
+        self: Arc<Self>,
         props: GetFile,
-    ) -> Result<Bytes, SinkronError> {
+    ) -> Result<impl Stream<Item = Result<Bytes, SinkronError>>, SinkronError>
+    {
         let GetFile { file_id, col_id } = props;
-        let mut conn = self.connect().await?;
-        let file = self.find_file_entity(&mut conn, file_id, col_id).await?;
+        let file = {
+            let mut conn = self.connect().await?;
+            self.find_file_entity(&mut conn, file_id, col_id).await
+        }?;
         let chunks_count = calc_chunks_count(file.size as u64);
-        if chunks_count > 1 {
-            return Err(SinkronError::unprocessable(
-                "Method allows only files with 1 chunk",
-            ));
-        }
-        self.storage_adapter.get_file_chunk(file_id, 1).await
+        Ok(stream::iter(1..=chunks_count).then(move |chunk| {
+            let self_clone = self.clone();
+            async move {
+                self_clone
+                    .storage_adapter
+                    .get_file_chunk(file_id, chunk)
+                    .await
+            }
+        }))
+    }
+
+    pub async fn get_file_stream_response(
+        self: Arc<Self>,
+        props: GetFile,
+    ) -> Response {
+        let res = FilesController::get_file_stream(self, props).await;
+        let stream = match res {
+            Ok(stream) => stream,
+            Err(err) => {
+                return err_response(err);
+            }
+        };
+        let body = Body::from_stream(stream);
+        let Ok(response) = Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .body(body)
+        else {
+            return err_response(SinkronError::internal("Unknown error"));
+        };
+        response
     }
 
     pub async fn create_files(

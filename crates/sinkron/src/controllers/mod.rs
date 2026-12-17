@@ -3,6 +3,8 @@ pub mod documents;
 pub mod files;
 pub mod groups;
 
+use std::sync::Arc;
+
 use crate::actors::sinkron::SinkronHandle;
 use crate::db::Db;
 use files::StorageConfig;
@@ -11,7 +13,7 @@ pub struct SinkronControllers {
     pub documents: documents::DocumentsController,
     pub collections: collections::CollectionsController,
     pub groups: groups::GroupsController,
-    pub files: files::FilesController,
+    pub files: Arc<files::FilesController>,
 }
 
 impl SinkronControllers {
@@ -29,7 +31,7 @@ impl SinkronControllers {
                 sinkron_actor,
             ),
             groups: groups::GroupsController::new(db.clone()),
-            files: files::FilesController::new(db, storage_config),
+            files: Arc::new(files::FilesController::new(db, storage_config)),
         }
     }
 }

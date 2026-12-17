@@ -69,14 +69,10 @@ impl SinkronClient {
     async fn send_request<T: Into<Body>>(
         &self,
         url: &str,
+        headers: Option<HeaderMap>,
         body: Option<T>,
     ) -> Result<Response, ClientError> {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            "content-type",
-            HeaderValue::from_static("application/json"),
-        );
-        headers.insert("accept", HeaderValue::from_static("application/json"));
+        let mut headers = headers.unwrap_or_else(|| HeaderMap::new());
         headers.insert(
             "x-sinkron-api-token",
             HeaderValue::from_str(&self.token).unwrap(),
@@ -87,11 +83,11 @@ impl SinkronClient {
         if let Some(body) = body {
             req = req.body(body);
         }
-        let Ok(res) = req.send().await else {
-            return Err(ClientError::RequestError(
-                "Couldn't perform request".to_string(),
-            ));
-        };
+        let res = req.send().await.map_err(|err| {
+            ClientError::RequestError(format!(
+                "Couldn't perform request:\n{err}"
+            ))
+        })?;
 
         if res.status().is_success() {
             Ok(res)
@@ -107,13 +103,19 @@ impl SinkronClient {
         }
     }
 
-    async fn send_json<T: Serialize, U: DeserializeOwned>(
+    async fn send_json_with_json_response<T: Serialize, U: DeserializeOwned>(
         &self,
         url: &str,
         payload: T,
     ) -> Result<U, ClientError> {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "content-type",
+            HeaderValue::from_static("application/json"),
+        );
+        headers.insert("accept", HeaderValue::from_static("application/json"));
         let body = serialize_payload(payload)?;
-        let res = self.send_request(url, Some(body)).await?;
+        let res = self.send_request(url, Some(headers), Some(body)).await?;
         res.json::<U>().await.map_err(|_| {
             ClientError::ResponseParseError(
                 "Couldn't parse response json".to_string(),
@@ -126,8 +128,13 @@ impl SinkronClient {
         url: &str,
         payload: T,
     ) -> Result<(), ClientError> {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "content-type",
+            HeaderValue::from_static("application/json"),
+        );
         let body = serialize_payload(payload)?;
-        let _ = self.send_request(url, Some(body)).await?;
+        let _ = self.send_request(url, Some(headers), Some(body)).await?;
         Ok(())
     }
 
@@ -136,7 +143,8 @@ impl SinkronClient {
         props: CreateCollection,
     ) -> Result<Collection, ClientError> {
         // TODO parse permissions ?
-        self.send_json("create_collection", props).await
+        self.send_json_with_json_response("create_collection", props)
+            .await
     }
 
     pub async fn get_collection(
@@ -144,7 +152,8 @@ impl SinkronClient {
         id: String,
     ) -> Result<Collection, ClientError> {
         let props = Id { id };
-        self.send_json("get_collection", props).await
+        self.send_json_with_json_response("get_collection", props)
+            .await
     }
 
     pub async fn delete_collection(
@@ -160,7 +169,8 @@ impl SinkronClient {
         &self,
         props: CreateTrigger,
     ) -> Result<Trigger, ClientError> {
-        self.send_json("create_collection_trigger", props).await
+        self.send_json_with_json_response("create_collection_trigger", props)
+            .await
     }
 
     pub async fn delete_collection_trigger(
@@ -175,28 +185,32 @@ impl SinkronClient {
         &self,
         props: CreateDocument,
     ) -> Result<Document, ClientError> {
-        self.send_json("create_document", props).await
+        self.send_json_with_json_response("create_document", props)
+            .await
     }
 
     pub async fn get_document(
         &self,
         props: GetDocument,
     ) -> Result<Document, ClientError> {
-        self.send_json("get_document", props).await
+        self.send_json_with_json_response("get_document", props)
+            .await
     }
 
     pub async fn update_document(
         &self,
         props: UpdateDocument,
     ) -> Result<Document, ClientError> {
-        self.send_json("update_document", props).await
+        self.send_json_with_json_response("update_document", props)
+            .await
     }
 
     pub async fn delete_document(
         &self,
         props: DeleteDocument,
     ) -> Result<Document, ClientError> {
-        self.send_json("delete_document", props).await
+        self.send_json_with_json_response("delete_document", props)
+            .await
     }
 
     pub async fn create_group(&self, id: String) -> Result<(), ClientError> {
@@ -205,7 +219,8 @@ impl SinkronClient {
     }
 
     pub async fn get_group(&self, id: String) -> Result<Group, ClientError> {
-        self.send_json("get_group", Id { id }).await
+        self.send_json_with_json_response("get_group", Id { id })
+            .await
     }
 
     pub async fn delete_group(&self, id: String) -> Result<(), ClientError> {
@@ -214,7 +229,8 @@ impl SinkronClient {
     }
 
     pub async fn get_user(&self, id: String) -> Result<User, ClientError> {
-        self.send_json("get_user", Id { id }).await
+        self.send_json_with_json_response("get_user", Id { id })
+            .await
     }
 
     pub async fn add_user_to_group(
@@ -273,7 +289,7 @@ impl SinkronClient {
                 "upload_file_chunk?colId={}&fileId={}&chunkNumber={}",
                 col_id, file_id, chunk
             );
-            self.send_request(&url, Some(chunk_data)).await?;
+            self.send_request(&url, None, Some(chunk_data)).await?;
         }
 
         Ok(file_id)
@@ -283,8 +299,15 @@ impl SinkronClient {
         &self,
         props: GetFileChunk,
     ) -> Result<Bytes, ClientError> {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "content-type",
+            HeaderValue::from_static("application/json"),
+        );
         let body = serialize_payload(props)?;
-        let res = self.send_request("get_file_chunk", Some(body)).await?;
+        let res = self
+            .send_request("get_file_chunk", Some(headers), Some(body))
+            .await?;
         res.bytes().await.map_err(|_| {
             ClientError::ResponseParseError(
                 "Couldn't get server response as raw bytes".to_string(),
@@ -293,8 +316,15 @@ impl SinkronClient {
     }
 
     pub async fn get_file(&self, props: GetFile) -> Result<Bytes, ClientError> {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "content-type",
+            HeaderValue::from_static("application/json"),
+        );
         let body = serialize_payload(props)?;
-        let res = self.send_request("get_file", Some(body)).await?;
+        let res = self
+            .send_request("get_file", Some(headers), Some(body))
+            .await?;
         res.bytes().await.map_err(|_| {
             ClientError::ResponseParseError(
                 "Couldn't get server response as raw bytes".to_string(),
@@ -303,6 +333,7 @@ impl SinkronClient {
     }
 }
 
+// TODO re-export from common place
 pub const CHUNK_SIZE: u64 = 5 * 1024 * 1024; // 5 Mb
 
 fn calc_chunks_count(file_size: u64) -> u32 {

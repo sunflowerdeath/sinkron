@@ -36,7 +36,7 @@ use crate::api::helpers::{
 };
 use crate::config::PublicApiConfig;
 use crate::controllers::SinkronControllers;
-use crate::controllers::files::CHUNK_SIZE;
+use crate::controllers::files::{CHUNK_SIZE, FilesController};
 
 #[derive(Clone)]
 pub struct SinkronPublicApi {
@@ -237,6 +237,9 @@ async fn get_file(
         file_id,
         col_id: None,
     };
-    let res = state.controller.files.get_file(props).await;
-    bin_response(res)
+    FilesController::get_file_stream_response(
+        state.controller.files.clone(),
+        props,
+    )
+    .await
 }

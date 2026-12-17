@@ -21,7 +21,7 @@ use crate::api::helpers::{
 };
 use crate::config::InternalApiConfig;
 use crate::controllers::SinkronControllers;
-use crate::controllers::files::CHUNK_SIZE;
+use crate::controllers::files::{CHUNK_SIZE, FilesController};
 
 #[derive(Clone)]
 pub struct SinkronApi {
@@ -309,6 +309,9 @@ async fn get_file(
     State(state): State<SinkronApi>,
     Json(payload): Json<GetFile>,
 ) -> Response {
-    let res = state.controller.files.get_file(payload).await;
-    bin_response(res)
+    FilesController::get_file_stream_response(
+        state.controller.files.clone(),
+        payload,
+    )
+    .await
 }

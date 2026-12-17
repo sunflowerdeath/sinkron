@@ -10,7 +10,8 @@ use sinkron_common::permissions::Permissions;
 use sinkron_common::types::{
     AddRemoveUserToGroup, Collection, CreateCollection, CreateDocument,
     CreateTrigger, DeleteDocument, DeleteTrigger, Document, GetDocument,
-    GetFileChunk, Group, TriggerEvent, TriggerPayload, UpdateDocument, User,
+    GetFile, GetFileChunk, Group, TriggerEvent, TriggerPayload, UpdateDocument,
+    User,
 };
 
 const API_URL: &'static str = "http://localhost:3000/api";
@@ -420,7 +421,15 @@ async fn test_files() {
         "Chunk data doesn't match"
     );
 
-    // TODO get file (full)
+    // get file (full)
+    let res = client
+        .get_file(GetFile {
+            file_id,
+            col_id: Some(col.clone()),
+        })
+        .await;
+    let response_file_data = res.expect("Couldn't get file");
+    assert!(response_file_data == &file_data, "File data doesn't match");
 }
 
 async fn create_doc(
