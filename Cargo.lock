@@ -3767,6 +3767,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b2aa850e253778c88a04c3d7323b043aeda9d3e30d5971937c1855769763678e"
 
 [[package]]
+name = "skripton"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "diesel",
+ "diesel-async",
+ "diesel_migrations",
+ "env_logger",
+ "log",
+ "loro",
+ "serde",
+ "serde_json",
+ "sinkron-client",
+ "sinkron-common",
+ "tokio",
+ "tower-http 0.7.1",
+ "uuid",
+ "web-common",
+ "web-common-auth",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

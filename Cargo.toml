@@ -6,6 +6,7 @@ members = [
     "crates/sinkron-client",
     "crates/sinkron-common",
     "crates/sinkron-tests",
+    "crates/skripton",
     "crates/web-common",
     "crates/web-common-auth"
 ]
