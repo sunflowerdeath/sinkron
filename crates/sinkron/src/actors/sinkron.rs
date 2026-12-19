@@ -8,12 +8,12 @@ use tokio::sync::{mpsc, oneshot};
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{Collection, Trigger};
+use web_common::db::{DbConnection, DbConnectionManager};
 
 use crate::actors::client::ClientHandle;
 use crate::actors::collection::CollectionHandle;
 use crate::actors::supervisor::ExitCallback;
 use crate::controllers::SinkronControllers;
-use crate::db::{Db, DbConnection};
 use crate::repositories::CollectionRepo;
 
 pub struct ConnectMessage {
@@ -36,7 +36,7 @@ struct SinkronActor {
     receiver: mpsc::UnboundedReceiver<SinkronActorMessage>,
     client_id: i32,
     collections: HashMap<String, CollectionHandle>,
-    db: Db,
+    db: DbConnectionManager,
     controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
     exit_channel: (
         mpsc::UnboundedSender<String>,
@@ -48,7 +48,7 @@ impl SinkronActor {
     fn new(
         self_handle: SinkronHandle,
         receiver: mpsc::UnboundedReceiver<SinkronActorMessage>,
-        db: Db,
+        db: DbConnectionManager,
         controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
     ) -> Self {
         Self {
@@ -166,7 +166,7 @@ pub struct SinkronHandle {
 
 impl SinkronHandle {
     pub fn new(
-        db: Db,
+        db: DbConnectionManager,
         controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
     ) -> Self {
         let (sender, receiver) = mpsc::unbounded_channel();

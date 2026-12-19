@@ -5,8 +5,9 @@ pub mod groups;
 
 use std::sync::Arc;
 
+use web_common::db::DbConnectionManager;
+
 use crate::actors::sinkron::SinkronHandle;
-use crate::db::Db;
 use files::StorageConfig;
 
 pub struct SinkronControllers {
@@ -18,7 +19,7 @@ pub struct SinkronControllers {
 
 impl SinkronControllers {
     pub fn new(
-        db: Db,
+        db: DbConnectionManager,
         sinkron_actor: SinkronHandle,
         storage_config: StorageConfig,
     ) -> Self {

@@ -5,7 +5,9 @@ members = [
     "crates/sinkron",
     "crates/sinkron-client",
     "crates/sinkron-common",
-    "crates/sinkron-tests"
+    "crates/sinkron-tests",
+    "crates/web-common",
+    "crates/web-common-auth"
 ]
 
 [workspace.dependencies]

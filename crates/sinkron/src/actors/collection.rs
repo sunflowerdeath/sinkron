@@ -15,11 +15,11 @@ use sinkron_common::protocol::*;
 use sinkron_common::types::{
     Collection, Document, File, Trigger, TriggerEvent, TriggerPayload,
 };
+use web_common::db::{DbConnection, DbConnectionManager};
 
 use crate::actors::client::ClientChannelSender;
 use crate::actors::supervisor::{ExitCallback, Supervisor};
 use crate::controllers::SinkronControllers;
-use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::schema;
 
@@ -132,7 +132,7 @@ struct CollectionActor {
     supervisor: Supervisor,
     id: String,
     state: CollectionState,
-    db: Db,
+    db: DbConnectionManager,
     controller: Arc<SinkronControllers>,
     receiver: mpsc::UnboundedReceiver<CollectionMessage>,
     subscriber_id: i32,
@@ -144,7 +144,7 @@ impl CollectionActor {
         id: String,
         state: CollectionState,
         receiver: mpsc::UnboundedReceiver<CollectionMessage>,
-        db: Db,
+        db: DbConnectionManager,
         controller: Arc<SinkronControllers>,
         supervisor: Supervisor,
     ) -> Self {
@@ -867,7 +867,7 @@ impl CollectionHandle {
     pub fn new(
         col: Collection,
         triggers: Vec<Trigger>,
-        db: Db,
+        db: DbConnectionManager,
         controller: Arc<SinkronControllers>,
         on_exit: Option<ExitCallback>,
     ) -> Self {

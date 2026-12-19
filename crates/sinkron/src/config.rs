@@ -1,7 +1,8 @@
 use std::env;
 
+use web_common::db::DbConfig;
+
 use crate::controllers::files::StorageConfig;
-use crate::db;
 
 fn default_host() -> String {
     "0.0.0.0".to_string()
@@ -29,7 +30,7 @@ pub struct SinkronConfig {
     pub host: String,
     #[serde(default = "default_port")]
     pub port: u32,
-    pub db: db::DbConfig,
+    pub db: DbConfig,
     pub storage: StorageConfig,
     pub public_api: PublicApiConfig,
     pub internal_api: InternalApiConfig,

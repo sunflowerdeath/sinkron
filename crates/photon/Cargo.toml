@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-async-trait = "0.1.91"
 axum = { workspace = true }
 chrono = { workspace = true } 
 deadpool = { workspace = true } 
@@ -27,3 +26,5 @@ bytes = "1.12.2"
 loro.workspace = true
 base64 = "0.23.1"
 regex = "1.13.2"
+web-common = { path = "../web-common" }
+web-common-auth = { path = "../web-common-auth" }

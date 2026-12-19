@@ -6,23 +6,23 @@ use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
     Collection, CreateCollection, CreateTrigger, DeleteTrigger, Trigger,
 };
+use web_common::db::DbConnectionManager;
 
 use crate::actors::collection::{
     CollectionMessage, CreateTriggerMessage, DeleteTriggerMessage,
 };
 use crate::actors::sinkron::SinkronHandle;
-use crate::db::Db;
 use crate::models;
 use crate::repositories::CollectionRepo;
 use crate::schema;
 
 pub struct CollectionsController {
-    db: Db,
+    db: DbConnectionManager,
     sinkron_actor: SinkronHandle,
 }
 
 impl CollectionsController {
-    pub fn new(db: Db, sinkron_actor: SinkronHandle) -> Self {
+    pub fn new(db: DbConnectionManager, sinkron_actor: SinkronHandle) -> Self {
         CollectionsController { db, sinkron_actor }
     }
 

@@ -5,19 +5,20 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router, middleware};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
+use uuid::Uuid;
 
 use sinkron_common::api_helpers::{
     err_response, get_header_value, json_response,
 };
 use sinkron_common::types::TriggerPayload;
-use uuid::Uuid;
+use web_common::error::RequestError;
+use web_common_auth::auth_controller::VerifyOtp;
 
 use crate::controllers::PhotonController;
-use crate::controllers::auth::VerifyOtp;
-use crate::error::RequestError;
+use crate::controllers::users_controller::UserProfile;
 
 pub struct PhotonApi {
     controller: Arc<PhotonController>,
@@ -119,11 +120,36 @@ async fn issue_otp(
     json_response(res)
 }
 
+#[derive(Serialize)]
+struct AuthResponse {
+    token: String,
+    user: UserProfile,
+}
+
+async fn auth(
+    controller: Arc<PhotonController>,
+    props: VerifyOtp,
+) -> Result<AuthResponse, RequestError> {
+    let client_string = props.client_string.clone();
+    let otp = controller.auth.verify_otp(props).await?;
+    let user = controller.users.get_or_create_user(otp.email).await?;
+    let token = controller
+        .auth
+        .create_auth_token(user.id, client_string)
+        .await?;
+    Ok(AuthResponse {
+        user: UserProfile {
+            id: user.id.to_string(),
+        },
+        token: token.token.to_string(),
+    })
+}
+
 async fn verify_otp(
     State(controller): State<Arc<PhotonController>>,
     Json(payload): Json<VerifyOtp>,
 ) -> Response {
-    let res = controller.auth.verify_otp(payload).await;
+    let res = auth(controller, payload).await;
     json_response(res)
 }
 
@@ -166,6 +192,6 @@ async fn get_profile(
     State(controller): State<Arc<PhotonController>>,
     Extension(user): Extension<CurrentUser>,
 ) -> Response {
-    let res = controller.auth.get_user_profile(user.user_id).await;
+    let res = controller.users.get_user_profile(user.user_id).await;
     json_response(res)
 }

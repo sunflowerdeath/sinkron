@@ -22,9 +22,9 @@ use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{
     File, GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
 };
+use web_common::db::{DbConnection, DbConnectionManager};
 
 use crate::api::helpers::err_response;
-use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::repositories::CollectionRepo;
 use crate::schema;
@@ -75,12 +75,12 @@ upload process.
 */
 
 pub struct FilesController {
-    db: Db,
+    db: DbConnectionManager,
     storage_adapter: Box<dyn StorageAdapter + Send + Sync>,
 }
 
 impl FilesController {
-    pub fn new(db: Db, config: StorageConfig) -> Self {
+    pub fn new(db: DbConnectionManager, config: StorageConfig) -> Self {
         let storage_adapter: Box<dyn StorageAdapter + Send + Sync> =
             match config {
                 StorageConfig::S3(config) => Box::new(

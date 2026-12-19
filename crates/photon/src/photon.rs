@@ -3,8 +3,10 @@ use std::sync::Arc;
 use axum::Router;
 use diesel_migrations::{EmbeddedMigrations, embed_migrations};
 use serde::Deserialize;
+
 use sinkron_client::SinkronClient;
-use sinkron_common::db::{DbConfig, DbConnectionManager};
+use web_common::db::{DbConfig, DbConnectionManager};
+use web_common_auth::MIGRATIONS as AUTH_MIGRATIONS;
 
 use crate::api::PhotonApi;
 use crate::controllers::PhotonController;
@@ -64,6 +66,7 @@ impl Photon {
     }
 
     pub async fn run(&self) {
+        self.db.run_migrations(AUTH_MIGRATIONS).await.unwrap();
         self.db.run_migrations(MIGRATIONS).await.unwrap();
 
         let public_server = {

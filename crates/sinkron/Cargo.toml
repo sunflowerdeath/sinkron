@@ -32,3 +32,4 @@ sinkron-common = { path = "../sinkron-common" }
 tokio = { workspace = true }
 tower-http = { version = "0.7.1", features = ["cors", "set-header"] }
 uuid = { workspace = true }
+web-common = { path = "../web-common" }

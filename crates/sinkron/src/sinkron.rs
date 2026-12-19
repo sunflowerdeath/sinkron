@@ -1,18 +1,22 @@
 use std::sync::{Arc, OnceLock};
 
 use axum::{Router, routing::get};
+use diesel_migrations::{EmbeddedMigrations, embed_migrations};
+
+use web_common::db::DbConnectionManager;
 
 use crate::actors::sinkron::SinkronHandle;
 use crate::api::internal_api::SinkronApi;
 use crate::api::public_api::SinkronPublicApi;
 use crate::config::SinkronConfig;
 use crate::controllers::SinkronControllers;
-use crate::db::Db;
+
+pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 
 #[derive(Clone)]
 pub struct Sinkron {
     config: SinkronConfig,
-    db: Db,
+    db: DbConnectionManager,
     // actor: SinkronHandle,
     // controller: Arc<SinkronControllers>,
     internal_api: SinkronApi,
@@ -21,7 +25,7 @@ pub struct Sinkron {
 
 impl Sinkron {
     pub async fn new(config: SinkronConfig) -> Self {
-        let db = Db::new(config.db.clone());
+        let db = DbConnectionManager::new(config.db.clone());
 
         // Resolve circular dependency between SinkronActor and
         // SinkronController
@@ -57,7 +61,7 @@ impl Sinkron {
     }
 
     pub async fn run(&self) {
-        self.db.run_migrations().await.unwrap();
+        self.db.run_migrations(MIGRATIONS).await.unwrap();
         let app = self.app();
         let host = format!("{}:{}", self.config.host, self.config.port);
         let listener = tokio::net::TcpListener::bind(host).await.unwrap();

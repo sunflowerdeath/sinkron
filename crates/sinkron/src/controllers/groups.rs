@@ -7,18 +7,18 @@ use tokio::sync::Mutex;
 
 use sinkron_common::error::{SinkronError, internal_error};
 use sinkron_common::types::{AddRemoveUserToGroup, Group, User};
+use web_common::db::{DbConnection, DbConnectionManager};
 
-use crate::db::{Db, DbConnection};
 use crate::models;
 use crate::schema;
 
 pub struct GroupsController {
-    db: Db,
+    db: DbConnectionManager,
     cache: Mutex<LruCache<String, User>>,
 }
 
 impl GroupsController {
-    pub fn new(db: Db) -> Self {
+    pub fn new(db: DbConnectionManager) -> Self {
         Self {
             db,
             cache: Mutex::new(LruCache::new(NonZeroUsize::new(5000).unwrap())),

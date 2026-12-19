@@ -2,8 +2,8 @@ use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 
 use sinkron_common::error::{SinkronError, internal_error};
+use web_common::db::DbConnection;
 
-use crate::db::DbConnection;
 use crate::models;
 use crate::schema;
 

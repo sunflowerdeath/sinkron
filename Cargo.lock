@@ -2706,7 +2706,6 @@ dependencies = [
 name = "photon"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -2729,6 +2728,8 @@ dependencies = [
  "tokio",
  "tower-http 0.7.1",
  "uuid",
+ "web-common",
+ "web-common-auth",
 ]
 
 [[package]]
@@ -3713,6 +3714,7 @@ dependencies = [
  "tokio",
  "tower-http 0.7.1",
  "uuid",
+ "web-common",
 ]
 
 [[package]]
@@ -3734,10 +3736,6 @@ dependencies = [
  "axum",
  "bytes",
  "chrono",
- "deadpool",
- "diesel",
- "diesel-async",
- "diesel_migrations",
  "log",
  "serde",
  "serde_json",
@@ -4607,6 +4605,41 @@ dependencies = [
  "hashbrown 0.15.5",
  "indexmap",
  "semver",
+]
+
+[[package]]
+name = "web-common"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "deadpool",
+ "diesel",
+ "diesel-async",
+ "diesel_migrations",
+ "rand 0.10.2",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "web-common-auth"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "diesel",
+ "diesel-async",
+ "diesel_migrations",
+ "rand 0.10.2",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+ "web-common",
 ]
 
 [[package]]

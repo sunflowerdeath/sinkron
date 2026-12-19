@@ -14,8 +14,7 @@ use sinkron_client::SinkronClient;
 use sinkron_common::types::{
     FilesUpdate, GetDocument, GetFile, UpdateDocument,
 };
-
-use crate::error::{RequestError, internal_error_with_msg};
+use web_common::error::{RequestError, internal_error_with_msg};
 
 pub struct PhotosController {
     sinkron_client: Arc<SinkronClient>,
