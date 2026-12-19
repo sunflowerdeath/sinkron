@@ -12,7 +12,7 @@ use photos_controller::PhotosController;
 use users_controller::UsersController;
 
 pub struct PhotonController {
-    pub auth: AuthController,
+    pub auth: Arc<AuthController>,
     pub users: UsersController,
     pub photos: PhotosController,
 }
@@ -24,7 +24,7 @@ impl PhotonController {
     ) -> Self {
         let fake_sender = Arc::new(FakeEmailSender {});
         Self {
-            auth: AuthController::new(db.clone(), fake_sender),
+            auth: Arc::new(AuthController::new(db.clone(), fake_sender)),
             users: UsersController::new(db, sinkron_client.clone()),
             photos: PhotosController::new(sinkron_client),
         }

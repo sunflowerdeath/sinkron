@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -10,12 +10,11 @@ use tokio::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
 
-use sinkron_common::api_helpers::{
-    err_response, get_header_value, json_response,
-};
 use sinkron_common::types::TriggerPayload;
 use web_common::error::RequestError;
+use web_common::response_helpers::{err_response, json_response};
 use web_common_auth::auth_controller::VerifyOtp;
+use web_common_auth::auth_middleware::auth_middleware;
 
 use crate::controllers::PhotonController;
 use crate::controllers::users_controller::UserProfile;
@@ -43,12 +42,14 @@ impl PhotonApi {
             .route("/auth/verify_otp", post(verify_otp))
             .with_state(self.controller.clone());
 
+        let auth = middleware::from_fn(auth_middleware(
+            self.controller.auth.clone(),
+            "x-photon-auth-token".to_string(),
+        ));
+
         let protected_router = Router::new()
             .route("/profile", get(get_profile))
-            .layer(middleware::from_fn_with_state(
-                self.controller.clone(),
-                check_auth_token,
-            ))
+            .layer(auth)
             .with_state(self.controller.clone());
 
         Router::new()
@@ -166,25 +167,6 @@ async fn sinkron_auth(
     match res {
         Ok(user_id) => (StatusCode::OK, user_id.to_string()).into_response(),
         Err(err) => (StatusCode::UNAUTHORIZED, err.message).into_response(),
-    }
-}
-
-async fn check_auth_token(
-    State(controller): State<Arc<PhotonController>>,
-    mut req: Request,
-    next: middleware::Next,
-) -> Response {
-    let Some(header) = get_header_value(&req, "x-photon-auth-token") else {
-        return err_response(RequestError::auth_failed(
-            "Invalid user authorization token",
-        ));
-    };
-    match controller.auth.check_auth_token(header).await {
-        Ok(user_id) => {
-            req.extensions_mut().insert(CurrentUser { user_id });
-            next.run(req).await
-        }
-        Err(error) => err_response(error),
     }
 }
 

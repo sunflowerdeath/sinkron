@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 async-trait = "0.1.91"
 axum = { workspace = true }
+bytes = { workspace = true }
 chrono = { workspace = true }
 deadpool = { workspace = true } 
 diesel = { workspace = true } 
