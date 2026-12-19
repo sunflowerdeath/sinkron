@@ -6,7 +6,7 @@ use std::sync::Arc;
 use sinkron_client::SinkronClient;
 use web_common::db::DbConnectionManager;
 use web_common::email::FakeEmailSender;
-use web_common_auth::auth_controller::AuthController;
+use web_common_auth::controller::AuthController;
 
 use photos_controller::PhotosController;
 use users_controller::UsersController;

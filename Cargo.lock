@@ -3733,13 +3733,10 @@ dependencies = [
 name = "sinkron-common"
 version = "0.1.0"
 dependencies = [
- "axum",
- "bytes",
  "chrono",
  "log",
  "serde",
  "serde_json",
- "tokio",
  "uuid",
 ]
 

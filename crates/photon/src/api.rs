@@ -8,13 +8,12 @@ use axum::{Extension, Json, Router, middleware};
 use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
-use uuid::Uuid;
 
 use sinkron_common::types::TriggerPayload;
 use web_common::error::RequestError;
-use web_common::response_helpers::{err_response, json_response};
-use web_common_auth::auth_controller::VerifyOtp;
-use web_common_auth::auth_middleware::auth_middleware;
+use web_common::helpers::{err_response, json_response};
+use web_common_auth::controller::VerifyOtp;
+use web_common_auth::middleware::{CurrentUser, auth_middleware};
 
 use crate::controllers::PhotonController;
 use crate::controllers::users_controller::UserProfile;
@@ -152,11 +151,6 @@ async fn verify_otp(
 ) -> Response {
     let res = auth(controller, payload).await;
     json_response(res)
-}
-
-#[derive(Clone)]
-struct CurrentUser {
-    user_id: Uuid,
 }
 
 async fn sinkron_auth(

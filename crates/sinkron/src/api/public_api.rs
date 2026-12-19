@@ -27,12 +27,12 @@ use sinkron_common::protocol::{ServerMessage, serialize_with_channel_prefix};
 use sinkron_common::types::{
     GetFile, GetFileChunk, InitFileUpload, UploadFileChunk,
 };
+use web_common::helpers::{
+    bin_response, err_response, get_header_value, json_response,
+};
 
 use crate::actors::sinkron::{
     ConnectMessage, SinkronActorMessage, SinkronHandle,
-};
-use crate::api::helpers::{
-    bin_response, err_response, get_header_value, json_response,
 };
 use crate::config::PublicApiConfig;
 use crate::controllers::SinkronControllers;

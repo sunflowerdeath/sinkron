@@ -15,10 +15,10 @@ use sinkron_common::types::{
     DeleteDocument, DeleteTrigger, GetDocument, GetFile, GetFileChunk, Id,
     InitFileUpload, UpdateDocument, UploadFileChunk,
 };
-
-use crate::api::helpers::{
+use web_common::helpers::{
     bin_response, err_response, get_header_value, json_response,
 };
+
 use crate::config::InternalApiConfig;
 use crate::controllers::SinkronControllers;
 use crate::controllers::files::{CHUNK_SIZE, FilesController};
