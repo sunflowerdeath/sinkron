@@ -19,9 +19,9 @@ use web_common::db::{DbConnection, DbConnectionManager};
 
 use crate::actors::client::ClientChannelSender;
 use crate::actors::supervisor::{ExitCallback, Supervisor};
-use crate::controllers::SinkronControllers;
 use crate::models;
 use crate::schema;
+use crate::services::SinkronServices;
 
 // Collection actor performs document operations over single collection,
 // then replies back with results and also broadcasts messages to all
@@ -133,7 +133,7 @@ struct CollectionActor {
     id: String,
     state: CollectionState,
     db: DbConnectionManager,
-    controller: Arc<SinkronControllers>,
+    services: Arc<SinkronServices>,
     receiver: mpsc::UnboundedReceiver<CollectionMessage>,
     subscriber_id: i32,
     subscribers: std::collections::HashMap<i32, ClientChannelSender>,
@@ -145,7 +145,7 @@ impl CollectionActor {
         state: CollectionState,
         receiver: mpsc::UnboundedReceiver<CollectionMessage>,
         db: DbConnectionManager,
-        controller: Arc<SinkronControllers>,
+        services: Arc<SinkronServices>,
         supervisor: Supervisor,
     ) -> Self {
         Self {
@@ -154,7 +154,7 @@ impl CollectionActor {
             state,
             receiver,
             db,
-            controller,
+            services,
             subscriber_id: 0,
             subscribers: HashMap::new(),
         }
@@ -176,7 +176,7 @@ impl CollectionActor {
         match source {
             Source::Api => Ok(()),
             Source::Client { user } => {
-                let user = self.controller.groups.get_user(user).await?;
+                let user = self.services.groups.get_user(user).await?;
                 if self.state.permissions.check(&user, action) {
                     Ok(())
                 } else {
@@ -195,7 +195,7 @@ impl CollectionActor {
         match source {
             Source::Api => Ok(()),
             Source::Client { user } => {
-                let user = self.controller.groups.get_user(user).await?;
+                let user = self.services.groups.get_user(user).await?;
                 let permissions: Permissions = serde_json::from_str(
                     &doc.permissions,
                 )
@@ -325,6 +325,7 @@ impl CollectionActor {
         &mut self,
         id: Uuid,
     ) -> Result<(), SinkronError> {
+        // collections_controller.delete_trigger()
         let mut conn = self.connect().await?;
         let num = diesel::delete(schema::triggers::table)
             .filter(schema::triggers::id.eq(&id))
@@ -555,7 +556,7 @@ impl CollectionActor {
         let doc_files = if !files.is_empty() {
             // TODO how to handle orphan files?
             // (if files created but document create failed)
-            self.controller
+            self.services
                 .files
                 .create_files(&mut conn, self.id.clone(), id, files.clone())
                 .await?
@@ -676,7 +677,7 @@ impl CollectionActor {
         }
 
         // delete files
-        self.controller
+        self.services
             .files
             .delete_files(&mut conn, self.id.clone(), id, None)
             .await?;
@@ -777,7 +778,7 @@ impl CollectionActor {
                 for file_id in &files_update.delete {
                     files.retain(|file| file.id != *file_id);
                 }
-                self.controller
+                self.services
                     .files
                     .delete_files(
                         &mut conn,
@@ -790,7 +791,7 @@ impl CollectionActor {
 
             if !files_update.add.is_empty() {
                 let created_files = self
-                    .controller
+                    .services
                     .files
                     .create_files(
                         &mut conn,
@@ -868,7 +869,7 @@ impl CollectionHandle {
         col: Collection,
         triggers: Vec<Trigger>,
         db: DbConnectionManager,
-        controller: Arc<SinkronControllers>,
+        services: Arc<SinkronServices>,
         on_exit: Option<ExitCallback>,
     ) -> Self {
         let state = CollectionState::new(&col, triggers);
@@ -880,7 +881,7 @@ impl CollectionHandle {
             state,
             receiver,
             db,
-            controller,
+            services,
             supervisor.clone(),
         );
         let name = format!("collection:{}", &col.id);

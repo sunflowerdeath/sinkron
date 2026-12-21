@@ -9,7 +9,7 @@ use web_common::db::{DbConfig, DbConnectionManager};
 use web_common_auth::MIGRATIONS as AUTH_MIGRATIONS;
 
 use crate::api::PhotonApi;
-use crate::controllers::PhotonController;
+use crate::services::PhotonServices;
 
 const INTERNAL_PORT: &'static str = "8080";
 
@@ -42,7 +42,7 @@ pub struct Photon {
     config: PhotonConfig,
     db: DbConnectionManager,
     #[allow(dead_code)]
-    controller: Arc<PhotonController>,
+    services: Arc<PhotonServices>,
     api: PhotonApi,
 }
 
@@ -53,14 +53,14 @@ impl Photon {
             config.sinkron.url.clone(),
             config.sinkron.token.clone(),
         ));
-        let controller =
-            Arc::new(PhotonController::new(db.clone(), sinkron_client));
-        let api = PhotonApi::new(controller.clone());
+        let services =
+            Arc::new(PhotonServices::new(db.clone(), sinkron_client));
+        let api = PhotonApi::new(services.clone());
 
         Self {
             config,
             db,
-            controller,
+            services,
             api,
         }
     }

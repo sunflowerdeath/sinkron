@@ -20,22 +20,22 @@ use web_common::helpers::{
 };
 
 use crate::config::InternalApiConfig;
-use crate::controllers::SinkronControllers;
-use crate::controllers::files::{CHUNK_SIZE, FilesController};
+use crate::services::SinkronServices;
+use crate::services::files::{CHUNK_SIZE, FileService};
 
 #[derive(Clone)]
 pub struct SinkronApi {
-    controller: Arc<SinkronControllers>,
+    services: Arc<SinkronServices>,
     config: InternalApiConfig,
 }
 
 impl SinkronApi {
     pub fn new(
-        controller: Arc<SinkronControllers>,
+        services: Arc<SinkronServices>,
         config: InternalApiConfig,
     ) -> Self {
         println!("TOKEN: {:?}", config.api_token);
-        Self { controller, config }
+        Self { services, config }
     }
 
     pub fn router(&self) -> Router {
@@ -100,18 +100,18 @@ impl SinkronApi {
                 self.clone(),
                 check_auth_token,
             ))
-            .with_state(self.clone())
+            .with_state(self.services.clone())
     }
 }
 
 // Auth middleware
 async fn check_auth_token(
-    State(state): State<SinkronApi>,
+    State(sinkron): State<SinkronApi>,
     req: Request,
     next: middleware::Next,
 ) -> Response {
     let header = get_header_value(&req, "x-sinkron-api-token");
-    if Some(state.config.api_token) == header {
+    if Some(sinkron.config.api_token) == header {
         next.run(req).await
     } else {
         err_response(SinkronError::auth_failed(
@@ -123,137 +123,128 @@ async fn check_auth_token(
 // Documents
 
 async fn get_document(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<GetDocument>,
 ) -> Response {
-    let res = state.controller.documents.get_document(payload).await;
+    let res = services.documents.get_document(payload).await;
     json_response(res)
 }
 
 async fn create_document(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<CreateDocument>,
 ) -> Response {
-    let res = state.controller.documents.create_document(payload).await;
+    let res = services.documents.create_document(payload).await;
     json_response(res)
 }
 
 async fn update_document(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<UpdateDocument>,
 ) -> Response {
-    let res = state.controller.documents.update_document(payload).await;
+    let res = services.documents.update_document(payload).await;
     json_response(res)
 }
 
 async fn delete_document(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<DeleteDocument>,
 ) -> Response {
-    let res = state.controller.documents.delete_document(payload).await;
+    let res = services.documents.delete_document(payload).await;
     json_response(res)
 }
 
 // Collections
 
 async fn create_collection(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<CreateCollection>,
 ) -> Response {
-    let res = state
-        .controller
-        .collections
-        .create_collection(payload)
-        .await;
+    let res = services.collections.create_collection(payload).await;
     json_response(res)
 }
 
 async fn get_collection(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(id): Json<Id>,
 ) -> Response {
-    let res = state.controller.collections.get_collection(id.id).await;
+    let res = services.collections.get_collection(id.id).await;
     json_response(res)
 }
 
 // Triggers
 
 async fn create_collection_trigger(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<CreateTrigger>,
 ) -> Response {
-    let res = state.controller.collections.create_trigger(payload).await;
+    let res = services.collections.create_trigger(payload).await;
     json_response(res)
 }
 
 async fn delete_collection_trigger(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<DeleteTrigger>,
 ) -> Response {
-    let res = state.controller.collections.delete_trigger(payload).await;
+    let res = services.collections.delete_trigger(payload).await;
     json_response(res)
 }
 
 // Groups
 
 async fn create_group(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<Id>,
 ) -> Response {
-    let res = sinkron.controller.groups.create_group(payload.id).await;
+    let res = services.groups.create_group(payload.id).await;
     json_response(res)
 }
 
 async fn get_group(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<Id>,
 ) -> Response {
-    let res = sinkron.controller.groups.get_group(payload.id).await;
+    let res = services.groups.get_group(payload.id).await;
     json_response(res)
 }
 
 async fn get_user(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<Id>,
 ) -> Response {
-    let res = sinkron.controller.groups.get_user(payload.id).await;
+    let res = services.groups.get_user(payload.id).await;
     json_response(res)
 }
 
 async fn delete_group(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<Id>,
 ) -> Response {
-    let res = sinkron.controller.groups.delete_group(payload.id).await;
+    let res = services.groups.delete_group(payload.id).await;
     json_response(res)
 }
 
 async fn add_user_to_group(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<AddRemoveUserToGroup>,
 ) -> Response {
-    let res = sinkron.controller.groups.add_user_to_group(payload).await;
+    let res = services.groups.add_user_to_group(payload).await;
     json_response(res)
 }
 
 async fn remove_user_from_group(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<AddRemoveUserToGroup>,
 ) -> Response {
-    let res = sinkron
-        .controller
-        .groups
-        .remove_user_from_group(payload)
-        .await;
+    let res = services.groups.remove_user_from_group(payload).await;
     json_response(res)
 }
 
 async fn remove_user_from_all_groups(
-    State(sinkron): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<Id>,
 ) -> Response {
-    let res = sinkron
-        .controller
+    let res = services
         .groups
         .remove_user_from_all_groups(payload.id)
         .await;
@@ -281,37 +272,33 @@ async fn remove_user_from_all_groups(
 // Files
 
 async fn init_file_upload(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<InitFileUpload>,
 ) -> Response {
-    let res = state.controller.files.init_file_upload(payload).await;
+    let res = services.files.init_file_upload(payload).await;
     json_response(res)
 }
 
 async fn upload_file_chunk(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Query(query): Query<UploadFileChunk>,
     body: Bytes,
 ) -> Response {
-    let res = state.controller.files.upload_file_chunk(query, body).await;
+    let res = services.files.upload_file_chunk(query, body).await;
     json_response(res)
 }
 
 async fn get_file_chunk(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<GetFileChunk>,
 ) -> Response {
-    let res = state.controller.files.get_file_chunk(payload).await;
+    let res = services.files.get_file_chunk(payload).await;
     bin_response(res)
 }
 
 async fn get_file(
-    State(state): State<SinkronApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<GetFile>,
 ) -> Response {
-    FilesController::get_file_stream_response(
-        state.controller.files.clone(),
-        payload,
-    )
-    .await
+    FileService::get_file_stream_response(services.files.clone(), payload).await
 }

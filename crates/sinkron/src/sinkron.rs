@@ -9,7 +9,7 @@ use crate::actors::sinkron::SinkronHandle;
 use crate::api::internal_api::SinkronApi;
 use crate::api::public_api::SinkronPublicApi;
 use crate::config::SinkronConfig;
-use crate::controllers::SinkronControllers;
+use crate::services::SinkronServices;
 
 pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 
@@ -17,8 +17,6 @@ pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 pub struct Sinkron {
     config: SinkronConfig,
     db: DbConnectionManager,
-    // actor: SinkronHandle,
-    // controller: Arc<SinkronControllers>,
     internal_api: SinkronApi,
     public_api: SinkronPublicApi,
 }
@@ -28,26 +26,24 @@ impl Sinkron {
         let db = DbConnectionManager::new(config.db.clone());
 
         // Resolve circular dependency between SinkronActor and
-        // SinkronController
-        let controller_cell = Arc::new(OnceLock::new());
-        let actor = SinkronHandle::new(db.clone(), controller_cell.clone());
-        let controller = Arc::new(SinkronControllers::new(
+        // SinkronServices
+        let services_cell = Arc::new(OnceLock::new());
+        let actor = SinkronHandle::new(db.clone(), services_cell.clone());
+        let services = Arc::new(SinkronServices::new(
             db.clone(),
             actor.clone(),
             config.storage.clone(),
         ));
-        let _ = controller_cell.set(controller.clone());
+        let _ = services_cell.set(services.clone());
 
         let internal_api =
-            SinkronApi::new(controller.clone(), config.internal_api.clone());
+            SinkronApi::new(services.clone(), config.internal_api.clone());
         let public_api =
-            SinkronPublicApi::new(config.public_api.clone(), controller, actor);
+            SinkronPublicApi::new(config.public_api.clone(), services, actor);
 
         Self {
             db,
             config,
-            // actor,
-            // controller,
             internal_api,
             public_api,
         }

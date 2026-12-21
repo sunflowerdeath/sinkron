@@ -5,26 +5,24 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router, middleware};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tokio::time::Instant;
 use tower_http::cors::{Any, CorsLayer};
 
 use sinkron_common::types::TriggerPayload;
-use web_common::error::RequestError;
 use web_common::helpers::{err_response, json_response};
-use web_common_auth::controller::VerifyOtp;
 use web_common_auth::middleware::{CurrentUser, auth_middleware};
+use web_common_auth::service::VerifyOtp;
 
-use crate::controllers::PhotonController;
-use crate::controllers::users_controller::UserProfile;
+use crate::services::PhotonServices;
 
 pub struct PhotonApi {
-    controller: Arc<PhotonController>,
+    services: Arc<PhotonServices>,
 }
 
 impl PhotonApi {
-    pub fn new(controller: Arc<PhotonController>) -> Self {
-        Self { controller }
+    pub fn new(services: Arc<PhotonServices>) -> Self {
+        Self { services }
     }
 
     pub fn router(&self) -> Router {
@@ -39,17 +37,17 @@ impl PhotonApi {
             .route("/", get(root))
             .route("/auth/issue_otp", post(issue_otp))
             .route("/auth/verify_otp", post(verify_otp))
-            .with_state(self.controller.clone());
+            .with_state(self.services.clone());
 
         let auth = middleware::from_fn(auth_middleware(
-            self.controller.auth.clone(),
+            self.services.auth.clone(),
             "x-photon-auth-token".to_string(),
         ));
 
         let protected_router = Router::new()
-            .route("/profile", get(get_profile))
+            .route("/profile", get(profile))
             .layer(auth)
-            .with_state(self.controller.clone());
+            .with_state(self.services.clone());
 
         Router::new()
             .merge(public_router)
@@ -62,36 +60,42 @@ impl PhotonApi {
             .route("/last_otp", get(last_otp))
             .route("/sinkron_auth/{token}", post(sinkron_auth))
             .route("/sinkron_create_trigger", post(sinkron_create_trigger))
-            .with_state(self.controller.clone())
+            .with_state(self.services.clone())
     }
-}
-
-#[derive(Deserialize)]
-struct IssueOtp {
-    email: String,
 }
 
 async fn root() -> &'static str {
     "Photon api"
 }
 
-async fn last_otp(State(controller): State<Arc<PhotonController>>) -> Response {
-    let res = controller.auth.last_otp().await;
+async fn last_otp(State(services): State<Arc<PhotonServices>>) -> Response {
+    let res = services.auth.last_otp().await;
     match res {
         Ok(code) => (StatusCode::OK, code).into_response(),
         Err(err) => err_response(err),
     }
 }
 
+async fn sinkron_auth(
+    State(services): State<Arc<PhotonServices>>,
+    Path(token): Path<String>,
+) -> Response {
+    let res = services.auth.check_auth_token(token).await;
+    match res {
+        Ok(user_id) => (StatusCode::OK, user_id.to_string()).into_response(),
+        Err(err) => (StatusCode::UNAUTHORIZED, err.message).into_response(),
+    }
+}
+
 async fn sinkron_create_trigger(
-    State(controller): State<Arc<PhotonController>>,
+    State(services): State<Arc<PhotonServices>>,
     Json(payload): Json<TriggerPayload>,
 ) -> Response {
     let TriggerPayload { col_id, doc_id, .. } = payload;
     log::debug!("Received create trigger, doc_id: {}", doc_id);
     tokio::spawn(async move {
         let start = Instant::now();
-        let res = controller.photos.generate_previews(col_id, doc_id).await;
+        let res = services.photos.generate_previews(col_id, doc_id).await;
         match res {
             Err(err) => {
                 log::debug!(
@@ -112,62 +116,31 @@ async fn sinkron_create_trigger(
     StatusCode::OK.into_response()
 }
 
+#[derive(Deserialize)]
+struct IssueOtp {
+    email: String,
+}
+
 async fn issue_otp(
-    State(controller): State<Arc<PhotonController>>,
+    State(services): State<Arc<PhotonServices>>,
     Json(payload): Json<IssueOtp>,
 ) -> Response {
-    let res = controller.auth.issue_otp(payload.email.clone()).await;
+    let res = services.auth.issue_otp(payload.email.clone()).await;
     json_response(res)
-}
-
-#[derive(Serialize)]
-struct AuthResponse {
-    token: String,
-    user: UserProfile,
-}
-
-async fn auth(
-    controller: Arc<PhotonController>,
-    props: VerifyOtp,
-) -> Result<AuthResponse, RequestError> {
-    let client_string = props.client_string.clone();
-    let otp = controller.auth.verify_otp(props).await?;
-    let user = controller.users.get_or_create_user(otp.email).await?;
-    let token = controller
-        .auth
-        .create_auth_token(user.id, client_string)
-        .await?;
-    Ok(AuthResponse {
-        user: UserProfile {
-            id: user.id.to_string(),
-        },
-        token: token.token.to_string(),
-    })
 }
 
 async fn verify_otp(
-    State(controller): State<Arc<PhotonController>>,
+    State(services): State<Arc<PhotonServices>>,
     Json(payload): Json<VerifyOtp>,
 ) -> Response {
-    let res = auth(controller, payload).await;
+    let res = services.users.auth(payload).await;
     json_response(res)
 }
 
-async fn sinkron_auth(
-    State(controller): State<Arc<PhotonController>>,
-    Path(token): Path<String>,
-) -> Response {
-    let res = controller.auth.check_auth_token(token).await;
-    match res {
-        Ok(user_id) => (StatusCode::OK, user_id.to_string()).into_response(),
-        Err(err) => (StatusCode::UNAUTHORIZED, err.message).into_response(),
-    }
-}
-
-async fn get_profile(
-    State(controller): State<Arc<PhotonController>>,
+async fn profile(
+    State(services): State<Arc<PhotonServices>>,
     Extension(user): Extension<CurrentUser>,
 ) -> Response {
-    let res = controller.users.get_user_profile(user.user_id).await;
+    let res = services.users.profile(user.user_id).await;
     json_response(res)
 }

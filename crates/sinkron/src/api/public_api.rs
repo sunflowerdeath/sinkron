@@ -35,25 +35,25 @@ use crate::actors::sinkron::{
     ConnectMessage, SinkronActorMessage, SinkronHandle,
 };
 use crate::config::PublicApiConfig;
-use crate::controllers::SinkronControllers;
-use crate::controllers::files::{CHUNK_SIZE, FilesController};
+use crate::services::SinkronServices;
+use crate::services::files::{CHUNK_SIZE, FileService};
 
 #[derive(Clone)]
 pub struct SinkronPublicApi {
     config: PublicApiConfig,
-    controller: Arc<SinkronControllers>,
+    services: Arc<SinkronServices>,
     actor: SinkronHandle,
 }
 
 impl SinkronPublicApi {
     pub fn new(
         config: PublicApiConfig,
-        controller: Arc<SinkronControllers>,
+        services: Arc<SinkronServices>,
         actor: SinkronHandle,
     ) -> Self {
         Self {
             config,
-            controller,
+            services,
             actor,
         }
     }
@@ -83,7 +83,7 @@ impl SinkronPublicApi {
                 self.clone(),
                 auth_middleware,
             ))
-            .with_state(self.clone());
+            .with_state(self.services.clone());
 
         Router::new()
             .route("/sync", any(sync_handler))
@@ -184,30 +184,30 @@ async fn sync_handler(
 }
 
 async fn init_file_upload(
-    State(state): State<SinkronPublicApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<InitFileUpload>,
 ) -> Response {
     // TODO check user permissions in collection
-    let res = state.controller.files.init_file_upload(payload).await;
+    let res = services.files.init_file_upload(payload).await;
     json_response(res)
 }
 
 async fn upload_file_chunk(
-    State(state): State<SinkronPublicApi>,
+    State(services): State<Arc<SinkronServices>>,
     Query(query): Query<UploadFileChunk>,
     body: Bytes,
 ) -> Response {
     // TODO check user permissions in collection
-    let res = state.controller.files.upload_file_chunk(query, body).await;
+    let res = services.files.upload_file_chunk(query, body).await;
     json_response(res)
 }
 
 async fn get_file_chunk(
-    State(state): State<SinkronPublicApi>,
+    State(services): State<Arc<SinkronServices>>,
     Json(payload): Json<GetFileChunk>,
 ) -> Response {
     // TODO check user permissions in collection
-    let res = state.controller.files.get_file_chunk(payload).await;
+    let res = services.files.get_file_chunk(payload).await;
     bin_response(res)
 }
 
@@ -226,7 +226,7 @@ fn parse_filename(input: String) -> Option<Uuid> {
 }
 
 async fn get_file(
-    State(state): State<SinkronPublicApi>,
+    State(services): State<Arc<SinkronServices>>,
     Path(filename): Path<String>,
 ) -> Response {
     let Some(file_id) = parse_filename(filename) else {
@@ -237,9 +237,5 @@ async fn get_file(
         file_id,
         col_id: None,
     };
-    FilesController::get_file_stream_response(
-        state.controller.files.clone(),
-        props,
-    )
-    .await
+    FileService::get_file_stream_response(services.files.clone(), props).await
 }

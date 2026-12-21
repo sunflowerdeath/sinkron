@@ -13,8 +13,7 @@ use web_common::db::{DbConnection, DbConnectionManager};
 use crate::actors::client::ClientHandle;
 use crate::actors::collection::CollectionHandle;
 use crate::actors::supervisor::ExitCallback;
-use crate::controllers::SinkronControllers;
-use crate::repositories::CollectionRepo;
+use crate::services::SinkronServices;
 
 pub struct ConnectMessage {
     pub websocket: WebSocket,
@@ -37,7 +36,7 @@ struct SinkronActor {
     client_id: i32,
     collections: HashMap<String, CollectionHandle>,
     db: DbConnectionManager,
-    controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
+    services_cell: Arc<OnceLock<Arc<SinkronServices>>>,
     exit_channel: (
         mpsc::UnboundedSender<String>,
         mpsc::UnboundedReceiver<String>,
@@ -49,14 +48,14 @@ impl SinkronActor {
         self_handle: SinkronHandle,
         receiver: mpsc::UnboundedReceiver<SinkronActorMessage>,
         db: DbConnectionManager,
-        controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
+        services_cell: Arc<OnceLock<Arc<SinkronServices>>>,
     ) -> Self {
         Self {
             self_handle,
             receiver,
             client_id: 0,
             db,
-            controller_cell,
+            services_cell,
             collections: HashMap::new(),
             exit_channel: mpsc::unbounded_channel(),
         }
@@ -100,6 +99,10 @@ impl SinkronActor {
         self.db.get().await.map_err(internal_error)
     }
 
+    fn services(&self) -> &Arc<SinkronServices> {
+        self.services_cell.get().unwrap()
+    }
+
     async fn handle_connect(&mut self, msg: ConnectMessage) {
         let ConnectMessage { websocket, user_id } = msg;
 
@@ -125,8 +128,17 @@ impl SinkronActor {
             return Ok(actor.clone());
         };
         let mut conn = self.connect().await?;
-        let col = CollectionRepo::get(&mut conn, id).await?;
-        let triggers = CollectionRepo::get_triggers(&mut conn, id)
+        let col = self
+            .services()
+            .collections
+            .ops
+            .get_collection(&mut conn, id)
+            .await?;
+        let triggers = self
+            .services()
+            .collections
+            .ops
+            .get_triggers(&mut conn, id)
             .await?
             .into_iter()
             .map(|t| t.into())
@@ -151,7 +163,7 @@ impl SinkronActor {
             col,
             triggers,
             self.db.clone(),
-            self.controller_cell.get().unwrap().clone(),
+            self.services().clone(),
             Some(on_exit),
         );
         self.collections.insert(id, col_handle.clone());
@@ -167,12 +179,12 @@ pub struct SinkronHandle {
 impl SinkronHandle {
     pub fn new(
         db: DbConnectionManager,
-        controller_cell: Arc<OnceLock<Arc<SinkronControllers>>>,
+        services_cell: Arc<OnceLock<Arc<SinkronServices>>>,
     ) -> Self {
         let (sender, receiver) = mpsc::unbounded_channel();
         let handle = Self { sender };
         let mut actor =
-            SinkronActor::new(handle.clone(), receiver, db, controller_cell);
+            SinkronActor::new(handle.clone(), receiver, db, services_cell);
         tokio::spawn(async move { actor.run().await });
         handle
     }

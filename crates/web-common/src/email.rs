@@ -3,6 +3,11 @@ use serde::Serialize;
 
 use crate::error::RequestError;
 
+pub fn validate_email(_email: &str) -> bool {
+    // TODO
+    true
+}
+
 #[derive(Serialize)]
 pub struct SendEmailProps {
     pub from: Option<String>,

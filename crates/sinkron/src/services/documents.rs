@@ -9,13 +9,13 @@ use crate::actors::collection;
 use crate::actors::collection::CollectionMessage;
 use crate::actors::sinkron::SinkronHandle;
 
-pub struct DocumentsController {
+pub struct DocumentService {
     sinkron_actor: SinkronHandle,
 }
 
-impl DocumentsController {
+impl DocumentService {
     pub fn new(sinkron_actor: SinkronHandle) -> Self {
-        DocumentsController { sinkron_actor }
+        DocumentService { sinkron_actor }
     }
 
     pub async fn get_document(

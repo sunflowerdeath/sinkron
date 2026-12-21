@@ -26,8 +26,8 @@ use web_common::db::{DbConnection, DbConnectionManager};
 use web_common::helpers::err_response;
 
 use crate::models;
-use crate::repositories::CollectionRepo;
 use crate::schema;
+use crate::services::collections::CollectionService;
 
 pub const CHUNK_SIZE: u64 = 5 * 1024 * 1024; // 5 Mb
 
@@ -74,13 +74,18 @@ Calling `init_file_upload` again for the same file ID replaces the existing
 upload process.
 */
 
-pub struct FilesController {
+pub struct FileService {
     db: DbConnectionManager,
     storage_adapter: Box<dyn StorageAdapter + Send + Sync>,
+    collection_service: Arc<CollectionService>,
 }
 
-impl FilesController {
-    pub fn new(db: DbConnectionManager, config: StorageConfig) -> Self {
+impl FileService {
+    pub fn new(
+        db: DbConnectionManager,
+        config: StorageConfig,
+        collection_service: Arc<CollectionService>,
+    ) -> Self {
         let storage_adapter: Box<dyn StorageAdapter + Send + Sync> =
             match config {
                 StorageConfig::S3(config) => Box::new(
@@ -91,9 +96,10 @@ impl FilesController {
                     Box::new(FsStorageAdapter::new(config))
                 }
             };
-        FilesController {
+        FileService {
             db,
             storage_adapter,
+            collection_service,
         }
     }
 
@@ -125,7 +131,11 @@ impl FilesController {
             ));
         }
 
-        let col = CollectionRepo::get(&mut conn, &col_id).await?;
+        let col = self
+            .collection_service
+            .ops
+            .get_collection(&mut conn, &col_id)
+            .await?;
 
         // TODO check max file size / collection file size limit
 
@@ -263,7 +273,7 @@ impl FilesController {
         self: Arc<Self>,
         props: GetFile,
     ) -> Response {
-        let res = FilesController::get_file_stream(self, props).await;
+        let res = Self::get_file_stream(self, props).await;
         let stream = match res {
             Ok(stream) => stream,
             Err(err) => {
@@ -288,7 +298,11 @@ impl FilesController {
         doc_id: Uuid,
         files: Vec<Uuid>,
     ) -> Result<Vec<File>, SinkronError> {
-        let col = CollectionRepo::get(conn, &col_id).await?;
+        let col = self
+            .collection_service
+            .ops
+            .get_collection(conn, &col_id)
+            .await?;
 
         // get file uploads from db
         let file_uploads = schema::file_uploads::table
@@ -387,7 +401,11 @@ impl FilesController {
         doc_id: Uuid,
         file_ids: Option<Vec<Uuid>>, // if None - delete all doc files
     ) -> Result<(), SinkronError> {
-        let col = CollectionRepo::get(conn, &col_id).await?;
+        let col = self
+            .collection_service
+            .ops
+            .get_collection(conn, &col_id)
+            .await?;
 
         // get file entities
         let mut query = schema::files::table

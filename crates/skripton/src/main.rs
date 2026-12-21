@@ -1,7 +1,8 @@
-mod controllers;
 mod models;
+mod repositories;
 mod routes;
 mod schema;
+mod services;
 mod skripton;
 
 use std::env;

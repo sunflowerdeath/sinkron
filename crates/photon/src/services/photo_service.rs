@@ -16,7 +16,7 @@ use sinkron_common::types::{
 };
 use web_common::error::{RequestError, internal_error_with_msg};
 
-pub struct PhotosController {
+pub struct PhotoService {
     sinkron_client: Arc<SinkronClient>,
 }
 
@@ -95,7 +95,7 @@ async fn decode_image(data: Bytes) -> Result<DecodeResult, RequestError> {
     })
 }
 
-impl PhotosController {
+impl PhotoService {
     pub fn new(sinkron_client: Arc<SinkronClient>) -> Self {
         Self { sinkron_client }
     }

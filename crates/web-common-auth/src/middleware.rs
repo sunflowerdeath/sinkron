@@ -10,7 +10,7 @@ use uuid::Uuid;
 use web_common::error::RequestError;
 use web_common::helpers::{err_response, get_header_value};
 
-use crate::controller::AuthController;
+use crate::service::AuthService;
 
 #[derive(Clone)]
 pub struct CurrentUser {
@@ -18,7 +18,7 @@ pub struct CurrentUser {
 }
 
 pub fn auth_middleware(
-    controller: Arc<AuthController>,
+    service: Arc<AuthService>,
     header_name: String,
 ) -> impl Fn(
     Request,
@@ -29,7 +29,7 @@ pub fn auth_middleware(
 + Sync
 + 'static {
     move |mut req: Request, next: middleware::Next| {
-        let controller = controller.clone();
+        let service = service.clone();
         let header_name = header_name.clone();
         Box::pin(async move {
             let Some(header) = get_header_value(&req, &header_name) else {
@@ -37,12 +37,12 @@ pub fn auth_middleware(
                     "Invalid user authorization token",
                 ));
             };
-            match controller.check_auth_token(header).await {
+            match service.check_auth_token(header).await {
                 Ok(user_id) => {
                     req.extensions_mut().insert(CurrentUser { user_id });
                     next.run(req).await
                 }
-                Err(error) => err_response(error),
+                Err(err) => err_response(err),
             }
         })
     }

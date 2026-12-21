@@ -1,5 +1,5 @@
-pub mod photos_controller;
-pub mod users_controller;
+pub mod spaces;
+pub mod users;
 
 use std::sync::Arc;
 
@@ -8,16 +8,16 @@ use web_common::db::DbConnectionManager;
 use web_common::email::FakeEmailSender;
 use web_common_auth::controller::AuthController;
 
-use photos_controller::PhotosController;
-use users_controller::UsersController;
+use users::UsersService;
+use spaces::SpacesService;
 
-pub struct PhotonController {
+pub struct SkriptonServices {
     pub auth: Arc<AuthController>,
-    pub users: UsersController,
-    pub photos: PhotosController,
+    pub users: UsersService,
+    pub spaces: SpacesService,
 }
 
-impl PhotonController {
+impl SkriptonServices {
     pub fn new(
         db: DbConnectionManager,
         sinkron_client: Arc<SinkronClient>,
@@ -25,8 +25,8 @@ impl PhotonController {
         let fake_sender = Arc::new(FakeEmailSender {});
         Self {
             auth: Arc::new(AuthController::new(db.clone(), fake_sender)),
-            users: UsersController::new(db, sinkron_client.clone()),
-            photos: PhotosController::new(sinkron_client),
+            users: UsersService::new(db, sinkron_client.clone()),
+            spaces: SpacesService::new(db, sinkron_client.clone()),
         }
     }
 }

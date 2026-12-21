@@ -1,9 +1,8 @@
 mod actors;
 mod api;
 mod config;
-mod controllers;
+mod services;
 mod models;
-mod repositories;
 mod schema;
 mod sinkron;
 

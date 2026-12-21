@@ -1,7 +1,7 @@
 use std::fmt;
 
 use diesel_async::{
-    AsyncPgConnection,
+    AsyncConnection, AsyncPgConnection,
     async_connection_wrapper::AsyncConnectionWrapper,
     pooled_connection::{AsyncDieselConnectionManager, deadpool::Pool},
 };
@@ -102,4 +102,29 @@ impl DbConnectionManager {
         .await
         .unwrap()
     }
+}
+
+type BoxedFuture<'a, T> =
+    std::pin::Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+pub enum TxError<E> {
+    App(E),
+    Diesel(diesel::result::Error),
+}
+
+impl<E> From<diesel::result::Error> for TxError<E> {
+    fn from(err: diesel::result::Error) -> Self {
+        TxError::Diesel(err)
+    }
+}
+
+pub async fn tx<R: Send, E: From<TxError<E>> + Send>(
+    mut conn: DbConnection,
+    callback: impl FnOnce(&mut DbConnection) -> BoxedFuture<Result<R, E>> + Send,
+) -> Result<R, E> {
+    conn.transaction::<_, TxError<E>, _>(async |conn: &mut DbConnection| {
+        callback(conn).await.map_err(|e| TxError::App(e))
+    })
+    .await
+    .map_err(|e| e.into())
 }

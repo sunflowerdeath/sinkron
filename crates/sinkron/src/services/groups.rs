@@ -12,12 +12,12 @@ use web_common::db::{DbConnection, DbConnectionManager};
 use crate::models;
 use crate::schema;
 
-pub struct GroupsController {
+pub struct GroupService {
     db: DbConnectionManager,
     cache: Mutex<LruCache<String, User>>,
 }
 
-impl GroupsController {
+impl GroupService {
     pub fn new(db: DbConnectionManager) -> Self {
         Self {
             db,

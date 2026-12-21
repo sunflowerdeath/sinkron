@@ -1,5 +1,5 @@
 pub mod api;
-pub mod controllers;
+pub mod services;
 pub mod models;
 pub mod photon;
 pub mod schema;

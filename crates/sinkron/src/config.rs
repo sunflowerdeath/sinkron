@@ -2,7 +2,7 @@ use std::env;
 
 use web_common::db::DbConfig;
 
-use crate::controllers::files::StorageConfig;
+use crate::services::files::StorageConfig;
 
 fn default_host() -> String {
     "0.0.0.0".to_string()
