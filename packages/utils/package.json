@@ -1,0 +1,17 @@
+{
+    "name": "@sinkron/utils",
+    "version": "0.0.1",
+    "description": "",
+    "keywords": [],
+    "license": "Unlicense",
+    "author": "",
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "lib/index.d.ts",
+    "scripts": {
+        "build": "rslib"
+    },
+    "devDependencies": {
+        "@rslib/core": "^1.1.3"
+    }
+}
