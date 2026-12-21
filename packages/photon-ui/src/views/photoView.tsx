@@ -7,9 +7,10 @@ import { useState, useEffect } from "react"
 import { CollectionStatus } from "sinkron-client"
 import { Redirect, useLocation } from "wouter"
 
+import { Button, Icon, Row, Col } from "ui-lib"
+
 import { usePhotonStore } from "../store"
 import { PhotoStatus } from "../store/photonStore"
-import { Button, Icon, Row, Col } from "../ui"
 import { downloadFromUrl } from "../utils/downloadFromUrl"
 
 const photoStatusMap: Record<PhotoStatus, string> = {

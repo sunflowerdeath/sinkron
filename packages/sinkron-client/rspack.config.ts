@@ -1,4 +1,6 @@
-const path = require("path")
+import path from "node:path"
+
+import { defineConfig } from "@rspack/cli"
 
 const isProduction = process.env.NODE_ENV === "production"
 const src = path.resolve(__dirname, "src")
@@ -18,14 +20,14 @@ const rules = [
     },
 ]
 
-module.exports = {
+export default defineConfig({
     entry: {
         main: "./src/index.ts",
     },
     output: {
-        module: true,
-        library: { type: "module" },
         path: path.resolve(__dirname, "./build"),
+        library: { type: "module" },
+        module: true,
     },
     mode: isProduction ? "production" : "development",
     // target: "node",
@@ -38,4 +40,4 @@ module.exports = {
     optimization: {
         minimize: false,
     },
-}
+})

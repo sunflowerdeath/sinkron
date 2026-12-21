@@ -8,11 +8,16 @@
     "scripts": {
         "build": "pnpm --F=photon-ui... build"
     },
-    "dependencies": {},
+    "dependencies": {
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8"
+    },
     "devDependencies": {
         "oxfmt": "^0.60.0",
         "prettier": "^3.9.6",
-        "typescript": "^7.0.2"
+        "typescript": "^7.0.2",
+        "@types/react": "^19.2.17",
+        "@types/react-dom": "^19.2.3"
     },
     "devEngines": {
         "packageManager": {

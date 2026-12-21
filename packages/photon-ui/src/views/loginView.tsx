@@ -2,10 +2,10 @@ import { observer } from "mobx-react-lite"
 import { fromPromise, IPromiseBasedObservable } from "mobx-utils"
 import React from "react"
 import { useState } from "react"
+import { Col, Button, Input, Icon } from "ui-lib"
 
 import logoSvg from "../logo2.svg"
-import { AuthStore } from "../store"
-import { Col, Button, Input, Icon } from "../ui"
+import { useInitStore } from "../store"
 import { validateEmail } from "../utils/validations"
 
 type Otp = {
@@ -14,12 +14,13 @@ type Otp = {
 }
 
 type EmailStepProps = {
-    store: AuthStore
     onComplete: (otp: Otp) => void
 }
 
 const EmailStep = (props: EmailStepProps) => {
-    const { onComplete, store } = props
+    const { onComplete } = props
+
+    const store = useInitStore()!
 
     const [email, setEmail] = useState("")
     const isValid = validateEmail(email)
@@ -65,12 +66,13 @@ const EmailStep = (props: EmailStepProps) => {
 
 type PasswordStepProps = {
     otp: Otp
-    store: AuthStore
     onGoBack: () => void
 }
 
 const PasswordStep = (props: PasswordStepProps) => {
-    const { onGoBack, otp, store } = props
+    const { onGoBack, otp } = props
+
+    const store = useInitStore()!
 
     const [password, setPassword] = useState("")
     const isValid = password.length === 6
@@ -119,12 +121,7 @@ const PasswordStep = (props: PasswordStepProps) => {
 
 type LoginState = { step: "email" } | { step: "code"; otp: Otp }
 
-type LoginViewProps = {
-    store: AuthStore
-}
-
-const LoginView = observer((props: LoginViewProps) => {
-    const { store } = props
+const LoginView = observer(() => {
     const [loginState, setLoginState] = useState<LoginState>({ step: "email" })
     return (
         <Col
@@ -152,13 +149,11 @@ const LoginView = observer((props: LoginViewProps) => {
                     onComplete={(otp: Otp) =>
                         setLoginState({ step: "code", otp })
                     }
-                    store={store}
                 />
             ) : (
                 <PasswordStep
                     onGoBack={() => setLoginState({ step: "email" })}
                     otp={loginState.otp}
-                    store={store}
                 />
             )}
         </Col>

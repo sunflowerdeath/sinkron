@@ -1,8 +1,9 @@
 import { observer } from "mobx-react-lite"
 import { Switch, Route, Redirect, useLocation } from "wouter"
 
+import { Button, LinkButton } from "ui-lib"
+
 import { usePhotonStore } from "../store"
-import { Button, LinkButton } from "../ui"
 import { AlbumsView } from "./albumsView"
 import { PhotoView } from "./photoView"
 import { TimelineView } from "./timelineView"

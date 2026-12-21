@@ -3,7 +3,9 @@ import { Row } from "oriente"
 import closeSvg from "@material-design-icons/svg/outlined/close.svg"
 import expandMoreSvg from "@material-design-icons/svg/outlined/expand_more.svg"
 
-import { Button, Menu, MenuItem, Icon } from "../ui"
+import { Button } from "./button"
+import { Menu, MenuItem } from "./menu"
+import { Icon } from "./icon"
 
 export interface SelectOption {
     value: string

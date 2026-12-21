@@ -29,10 +29,7 @@ const Root = observer(() => {
                         </PhotonStoreContext>
                     ) : (
                         <Switch>
-                            <Route
-                                path="/"
-                                children={() => <LoginView store={store} />}
-                            />
+                            <Route path="/" children={() => <LoginView />} />
                             <Redirect to="/" />
                         </Switch>
                     )}
