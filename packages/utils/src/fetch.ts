@@ -4,7 +4,7 @@ export type FetchError =
     | { kind: "request_aborted"; message: string; details: any }
     | { kind: "request_error"; message: string; details: any }
     | { kind: "response_parse_error"; message: string; details: any }
-    | { kind: "response_error"; response: Response }
+    | { kind: "response_error"; message: string; response: Response }
 
 const parseResponseAsJson = async <T extends object = object>(
     response: Response,
@@ -14,9 +14,7 @@ const parseResponseAsJson = async <T extends object = object>(
     if (!isJson) {
         return Result.err({
             kind: "response_parse_error",
-            message:
-                "Couldn't parse server response as JSON: " +
-                "response doesn't have application/json content-type header",
+            message: "Invalid server response",
             details: { response },
         })
     }
@@ -25,7 +23,7 @@ const parseResponseAsJson = async <T extends object = object>(
     } catch (e) {
         return Result.err({
             kind: "response_parse_error",
-            message: "Couldn't parse server response as JSON",
+            message: "Invalid server response",
             details: { originalError: e, response },
         })
     }
@@ -59,7 +57,11 @@ const fetchResult = async (
     if (response.ok) {
         return Result.ok(response)
     } else {
-        return Result.err({ kind: "response_error", response })
+        return Result.err({
+            kind: "response_error",
+            message: "Error server response",
+            response,
+        })
     }
 }
 

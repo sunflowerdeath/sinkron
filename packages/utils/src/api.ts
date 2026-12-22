@@ -1,4 +1,5 @@
 import { FetchError, parseResponseAsJson, fetchResult } from "./fetch"
+import { join } from "./join"
 import { ResultType, Result } from "./result"
 
 export interface ApiErrorResponse {
@@ -37,15 +38,15 @@ const fetchApi = async (
     }
 }
 
-export type JsonRequestInit<T extends object> = Omit<RequestInit, "body"> & {
-    body: T
+export type JsonRequestInit = Omit<RequestInit, "body"> & {
+    body: object
 }
 
 // Fetch that sends data in JSON and expects to receive JSON response
-const fetchApiJson = async <Req extends object, Res extends object>(
+const fetchApiJson = async <T extends object>(
     url: string,
-    options?: JsonRequestInit<Req>,
-): Promise<ResultType<Res, FetchApiError>> => {
+    options?: JsonRequestInit,
+): Promise<ResultType<T, FetchApiError>> => {
     const { body, headers, ...rest } = options || {}
     const reqHeaders = {
         ...headers,
@@ -57,7 +58,7 @@ const fetchApiJson = async <Req extends object, Res extends object>(
         ...rest,
     })
     if (res.isOk) {
-        return await parseResponseAsJson<Res>(res.value)
+        return await parseResponseAsJson<T>(res.value)
     } else {
         return res
     }
@@ -80,9 +81,9 @@ class Api {
     }
 
     async fetch(url: string, options?: RequestInit) {
-        let res = await fetchApi(this.baseUrl + url, options)
+        const res = await fetchApi(join(this.baseUrl, url), options)
         if (!res.isOk) {
-            let error = res.error
+            const error = res.error
             if (error.kind === "api_error" && error.code === "auth_failed") {
                 this.onAuthFailed?.()
             }
@@ -90,13 +91,13 @@ class Api {
         return res
     }
 
-    async fetchJson<Req extends object, Res extends object>(
+    async fetchJson<T extends object>(
         url: string,
-        options?: JsonRequestInit<Req>,
-    ): Promise<ResultType<Res, FetchApiError>> {
-        let res = await fetchApiJson<Req, Res>(this.baseUrl + url, options)
+        options?: JsonRequestInit,
+    ): Promise<ResultType<T, FetchApiError>> {
+        const res = await fetchApiJson<T>(join(this.baseUrl, url), options)
         if (!res.isOk) {
-            let error = res.error
+            const error = res.error
             if (error.kind === "api_error" && error.code === "auth_failed") {
                 this.onAuthFailed?.()
             }

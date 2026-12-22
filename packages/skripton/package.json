@@ -1,5 +1,5 @@
 {
-    "name": "scripton-ui",
+    "name": "skripton",
     "version": "0.0.1",
     "description": "",
     "keywords": [],
@@ -12,7 +12,9 @@
     },
     "dependencies": {
         "@material-design-icons/svg": "^0.14.15",
+        "@sinkron/auth": "workspace:*",
         "@sinkron/client": "workspace:*",
+        "@sinkron/ui": "workspace:*",
         "@sinkron/utils": "workspace:*",
         "date-fns": "^4.4.0",
         "js-cookie": "^3.0.8",

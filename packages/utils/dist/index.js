@@ -13,7 +13,7 @@ const parseResponseAsJson = async (response)=>{
     const isJson = contentType && -1 !== contentType.indexOf("application/json");
     if (!isJson) return Result.err({
         kind: "response_parse_error",
-        message: "Couldn't parse server response as JSON: response doesn't have application/json content-type header",
+        message: "Invalid server response",
         details: {
             response
         }
@@ -23,7 +23,7 @@ const parseResponseAsJson = async (response)=>{
     } catch (e) {
         return Result.err({
             kind: "response_parse_error",
-            message: "Couldn't parse server response as JSON",
+            message: "Invalid server response",
             details: {
                 originalError: e,
                 response
@@ -57,9 +57,15 @@ const fetchResult = async (url, options)=>{
     if (response.ok) return Result.ok(response);
     else return Result.err({
         kind: "response_error",
+        message: "Error server response",
         response
     });
 };
+const join = (...segments)=>segments.filter((s)=>0 !== s.length).map((segment, index)=>{
+        let clean = segment.replace(/\/$/, "");
+        if (index > 0) clean = clean.replace(/^\//, "");
+        return clean;
+    }).filter((s)=>0 !== s.length).join("/");
 function _define_property(obj, key, value) {
     if (key in obj) Object.defineProperty(obj, key, {
         value: value,
@@ -105,17 +111,17 @@ const fetchApiJson = async (url, options)=>{
 };
 class Api {
     async fetch(url, options) {
-        let res = await fetchApi(this.baseUrl + url, options);
+        const res = await fetchApi(join(this.baseUrl, url), options);
         if (!res.isOk) {
-            let error = res.error;
+            const error = res.error;
             if ("api_error" === error.kind && "auth_failed" === error.code) this.onAuthFailed?.();
         }
         return res;
     }
     async fetchJson(url, options) {
-        let res = await fetchApiJson(this.baseUrl + url, options);
+        const res = await fetchApiJson(join(this.baseUrl, url), options);
         if (!res.isOk) {
-            let error = res.error;
+            const error = res.error;
             if ("api_error" === error.kind && "auth_failed" === error.code) this.onAuthFailed?.();
         }
         return res;
@@ -128,4 +134,28 @@ class Api {
         this.onAuthFailed = onAuthFailed;
     }
 }
-export { Api, Result, fetchApi, fetchApiJson, fetchResult, parseResponseAsJson };
+const defaultProps = {
+    initialTimeout: 333,
+    maxTimeout: 10000
+};
+const autoRetry = (cb, props = {})=>{
+    const { initialTimeout, maxTimeout } = {
+        ...defaultProps,
+        ...props
+    };
+    let timeout = initialTimeout;
+    let timer;
+    let isStopped = false;
+    const retry = ()=>{
+        if (isStopped) return;
+        timer = setTimeout(()=>cb(retry), timeout);
+        timeout = Math.min(maxTimeout, 2 * timeout);
+    };
+    cb(retry);
+    const stop = ()=>{
+        isStopped = true;
+        clearTimeout(timer);
+    };
+    return stop;
+};
+export { Api, Result, autoRetry, fetchApi, fetchApiJson, fetchResult, join, parseResponseAsJson };
