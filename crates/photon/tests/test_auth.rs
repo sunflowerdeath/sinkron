@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const PHOTON_URL: &'static str = "http://localhost:80/api";
+const PHOTON_URL: &'static str = "http://localhost:80";
 const PHOTON_INTERNAL_URL: &'static str = "http://localhost:8080";
 
 enum Method {
@@ -63,7 +63,7 @@ async fn test_auth() {
     let payload = json!({ "email": email }).to_string();
     let res = send_api_reqwest(
         Method::Post,
-        &format!("{PHOTON_URL}/auth/issue_otp"),
+        &format!("{PHOTON_URL}/issue_otp"),
         None,
         Some(payload),
     )
@@ -81,7 +81,7 @@ async fn test_auth() {
     .to_string();
     let res = send_api_reqwest(
         Method::Post,
-        &format!("{PHOTON_URL}/auth/verify_otp"),
+        &format!("{PHOTON_URL}/auth_by_otp"),
         None,
         Some(payload),
     )
@@ -111,7 +111,7 @@ async fn test_auth() {
     .to_string();
     let res = send_api_reqwest(
         Method::Post,
-        &format!("{PHOTON_URL}/auth/verify_otp"),
+        &format!("{PHOTON_URL}/auth_by_otp"),
         None,
         Some(payload),
     )

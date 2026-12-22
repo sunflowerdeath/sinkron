@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 axum = { workspace = true }
+axum-extra = { version = "0.12.6", features = ["cookie"] }
 chrono = { workspace = true }
 diesel = { workspace = true } 
 diesel-async = { workspace = true }

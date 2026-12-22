@@ -1,4 +1,5 @@
-import { autoRetry, Api } from "@sinkron/utils"
+import { Api } from "@sinkron/utils/api"
+import { autoRetry } from "@sinkron/utils/autoRetry"
 import { makeObservable, autorun, toJS } from "mobx"
 import { Logger } from "pino"
 

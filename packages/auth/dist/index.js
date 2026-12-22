@@ -1,11 +1,11 @@
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { jsx, jsxs } from "react/jsx-runtime";
 import { Button, Col, Input } from "@sinkron/ui";
+import { validateEmail } from "@sinkron/utils/validations";
 import { observer } from "mobx-react-lite";
 import { fromPromise } from "mobx-utils";
 import { useState } from "react";
-import { Api } from "@sinkron/utils";
+import { Api } from "@sinkron/utils/api";
 import { makeObservable } from "mobx";
-const validateEmail = (s)=>null !== s.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
 const fetchPromiseErrorMessage = (promise)=>{
     if (null === promise) return;
     if ("rejected" === promise.state) return "Couldn't send request";
@@ -22,7 +22,6 @@ const EmailStep = observer((props)=>{
     const issueOtp = ()=>{
         const state = authStore.issueOtp(email);
         state.then((res)=>{
-            console.log(res);
             if (res.isOk) onComplete(res.value);
         });
         setIssueOtpState(fromPromise(state));
@@ -32,7 +31,6 @@ const EmailStep = observer((props)=>{
             if (isValid) issueOtp();
         }
     };
-    const errorMessage = fetchPromiseErrorMessage(issueOtpState);
     return /*#__PURE__*/ jsxs(Col, {
         gap: 16,
         align: "normal",
@@ -42,7 +40,7 @@ const EmailStep = observer((props)=>{
                     color: "var(--color-error)",
                     height: "1.5rem"
                 },
-                children: errorMessage
+                children: fetchPromiseErrorMessage(issueOtpState)
             }),
             /*#__PURE__*/ jsxs(Col, {
                 gap: 4,
@@ -71,12 +69,12 @@ const PasswordStep = observer((props)=>{
     const { authStore, onGoBack, otp } = props;
     const [password, setPassword] = useState("");
     const isValid = 6 === password.length;
-    const [authState, setAuthState] = useState(fromPromise.resolve());
+    const [authState, setAuthState] = useState(null);
     const auth = ()=>{
         const state = authStore.authByOtp({
             id: otp.id,
             password,
-            clientString: "TODO"
+            client_string: "TODO"
         });
         setAuthState(fromPromise(state));
     };
@@ -85,8 +83,17 @@ const PasswordStep = observer((props)=>{
             if (isValid) auth();
         }
     };
-    return /*#__PURE__*/ jsxs(Fragment, {
+    return /*#__PURE__*/ jsxs(Col, {
+        gap: 16,
+        align: "normal",
         children: [
+            /*#__PURE__*/ jsx("div", {
+                style: {
+                    color: "var(--color-error)",
+                    height: "1.5rem"
+                },
+                children: fetchPromiseErrorMessage(authState)
+            }),
             /*#__PURE__*/ jsxs(Col, {
                 gap: 4,
                 children: [
@@ -116,7 +123,7 @@ const PasswordStep = observer((props)=>{
             }),
             /*#__PURE__*/ jsx(Button, {
                 onClick: auth,
-                isDisabled: !isValid || "pending" === authState.state,
+                isDisabled: !isValid || authState?.state === "pending",
                 children: "Continue"
             }),
             /*#__PURE__*/ jsx(Button, {
@@ -157,6 +164,18 @@ function _define_property(obj, key, value) {
     return obj;
 }
 class AuthStore {
+    authFromLocalStorage() {
+        const authToken = localStorage.getItem(this.props.localStorageAuthTokenKey);
+        const user = localStorage.getItem(this.props.localStorageUserKey);
+        if (null !== authToken && null !== user) {
+            this.authToken = authToken;
+            this.props.onAuth({
+                token: authToken,
+                user: JSON.parse(user),
+                fromLocalStorage: true
+            });
+        }
+    }
     async issueOtp(email) {
         return await this.api.fetchJson("issue_otp", {
             method: "POST",
@@ -200,19 +219,10 @@ class AuthStore {
             baseUrl: props.baseUrl,
             onAuthFailed: ()=>this.logout()
         });
-        const authToken = localStorage.getItem(this.props.localStorageAuthTokenKey);
-        const user = localStorage.getItem(this.props.localStorageUserKey);
-        if (null !== authToken && null !== user) {
-            this.authToken = authToken;
-            this.props.onAuth({
-                token: authToken,
-                user: JSON.parse(user),
-                fromLocalStorage: true
-            });
-        }
         makeObservable(this, {
             authToken: true
         });
+        setTimeout(()=>this.authFromLocalStorage());
     }
 }
 export { AuthStore, AuthView };

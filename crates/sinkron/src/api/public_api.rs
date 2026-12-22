@@ -11,7 +11,7 @@ use axum::{
         DefaultBodyLimit, Path, Query, Request, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::{HeaderValue, header},
+    http::{HeaderName, HeaderValue, Method, header},
     middleware,
     response::Response,
     routing::{any, get, post},
@@ -63,8 +63,13 @@ impl SinkronPublicApi {
             .allow_origin(
                 "http://localhost:1337".parse::<HeaderValue>().unwrap(),
             )
-            .allow_methods(Any)
-            .allow_headers(Any);
+            .allow_methods([Method::GET, Method::POST])
+            .allow_headers([
+                header::CONTENT_TYPE,
+                header::ACCEPT,
+                HeaderName::from_static("x-sinkron-auth-token"),
+            ])
+            .allow_credentials(true);
 
         let cache_layer = SetResponseHeaderLayer::overriding(
             header::CACHE_CONTROL,
@@ -77,8 +82,11 @@ impl SinkronPublicApi {
                 post(upload_file_chunk)
                     .layer(DefaultBodyLimit::max(CHUNK_SIZE as usize)),
             )
-            .route("/get_file_chunk", post(get_file_chunk).layer(cache_layer))
-            .route("/{filename}", get(get_file))
+            .route(
+                "/get_file_chunk",
+                post(get_file_chunk).layer(cache_layer.clone()),
+            )
+            .route("/{filename}", get(get_file).layer(cache_layer))
             .layer(middleware::from_fn_with_state(
                 self.clone(),
                 auth_middleware,

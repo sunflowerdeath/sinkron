@@ -7,7 +7,12 @@
     "author": "",
     "type": "module",
     "main": "dist/index.js",
-    "types": "lib/index.d.ts",
+    "exports": {
+        "./*": {
+            "types": "./lib/*.d.ts",
+            "default": "./dist/*.js"
+        }
+    },
     "scripts": {
         "build": "rslib"
     },

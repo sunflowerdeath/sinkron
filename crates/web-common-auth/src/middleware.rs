@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::extract::Request;
 use axum::middleware;
 use axum::response::Response;
+use axum_extra::extract::cookie::CookieJar;
 use uuid::Uuid;
 
 use web_common::error::RequestError;
@@ -17,9 +18,14 @@ pub struct CurrentUser {
     pub user_id: Uuid,
 }
 
+pub struct AuthMiddlewareProps {
+    pub auth_service: Arc<AuthService>,
+    pub header_name: Option<String>,
+    pub cookie_name: Option<String>,
+}
+
 pub fn auth_middleware(
-    service: Arc<AuthService>,
-    header_name: String,
+    props: AuthMiddlewareProps,
 ) -> impl Fn(
     Request,
     middleware::Next,
@@ -28,16 +34,31 @@ pub fn auth_middleware(
 + Send
 + Sync
 + 'static {
+    let AuthMiddlewareProps {
+        auth_service,
+        header_name,
+        cookie_name,
+    } = props;
     move |mut req: Request, next: middleware::Next| {
-        let service = service.clone();
+        let auth_service = auth_service.clone();
         let header_name = header_name.clone();
+        let cookie_name = cookie_name.clone();
         Box::pin(async move {
-            let Some(header) = get_header_value(&req, &header_name) else {
+            let token = if let Some(header_name) = header_name
+                && let Some(header) = get_header_value(&req, &header_name)
+            {
+                header
+            } else if let Some(cookie_name) = cookie_name
+                && let cookies = CookieJar::from_headers(req.headers())
+                && let Some(cookie) = cookies.get(&cookie_name)
+            {
+                cookie.value().to_string()
+            } else {
                 return err_response(RequestError::auth_failed(
-                    "Invalid user authorization token",
+                    "Missing user authorization token",
                 ));
             };
-            match service.check_auth_token(header).await {
+            match auth_service.check_auth_token(token).await {
                 Ok(user_id) => {
                     req.extensions_mut().insert(CurrentUser { user_id });
                     next.run(req).await

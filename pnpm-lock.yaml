@@ -324,6 +324,9 @@ importers:
       '@material-design-icons/svg':
         specifier: ^0.14.15
         version: 0.14.15
+      '@sinkron/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@sinkron/client':
         specifier: workspace:*
         version: link:../client

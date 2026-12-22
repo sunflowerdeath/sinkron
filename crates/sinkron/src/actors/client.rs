@@ -433,6 +433,7 @@ impl ClientActor {
             sinkron_handle,
             self_handle,
             heartbeat_timeout: Box::pin(sleep(HEARTBEAT_DISCONNECT_TIMEOUT)),
+            // TODO should reset when client has any activity ?
             idle_timeout: Box::pin(sleep(IDLE_DISCONNECT_TIMEOUT)),
             channels: std::collections::HashMap::new(),
         }

@@ -21,7 +21,10 @@ const fetchApi = async (
     url: string,
     options?: RequestInit,
 ): Promise<ResultType<Response, FetchApiError>> => {
-    const res = await fetchResult(url, options)
+    const res = await fetchResult(url, {
+        credentials: "include",
+        ...options,
+    })
     if (res.isOk) {
         return res
     } else {
@@ -53,6 +56,7 @@ const fetchApiJson = async <T extends object>(
         "content-type": "application/json",
     }
     const res = await fetchApi(url, {
+        credentials: "include",
         body: JSON.stringify(body),
         headers: reqHeaders,
         ...rest,

@@ -16,6 +16,7 @@
         "@maskito/react": "^5.3.1",
         "@material-design-icons/svg": "^0.14.15",
         "@sinkron/client": "workspace:*",
+        "@sinkron/auth": "workspace:*",
         "@sinkron/ui": "workspace:*",
         "@sinkron/utils": "workspace:*",
         "date-fns": "^4.4.0",

@@ -5,7 +5,8 @@ import { Base64 } from "js-base64";
 import { debounce, difference } from "lodash-es";
 import { v4 } from "uuid";
 import { LoroDoc } from "loro-crdt";
-import { Result, fetchResult, parseResponseAsJson } from "@sinkron/utils";
+import { fetchResult, parseResponseAsJson } from "@sinkron/utils/fetch";
+import { Result } from "@sinkron/utils/result";
 import { createNanoEvents } from "nanoevents";
 var global = globalThis;
 function _check_private_redeclaration(obj, privateCollection) {

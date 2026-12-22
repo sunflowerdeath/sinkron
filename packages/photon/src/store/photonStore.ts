@@ -1,16 +1,18 @@
 import { SinkronClient, SinkronCollection, ItemFile } from "@sinkron/client"
+import { Api } from "@sinkron/utils/api"
+import { autoRetry } from "@sinkron/utils/autoRetry"
+import { join } from "@sinkron/utils/join"
 import { LoroDoc, LoroMap } from "loro-crdt"
 import { makeObservable, autorun, toJS } from "mobx"
-import { pino, Logger } from "pino"
+import { Logger } from "pino"
 
-import { Api } from "../api"
 import { User } from "../entities"
 import { env } from "../env"
-import { autoRetry } from "../utils/autoRetry"
-import { InitStore, USER_KEY } from "./initStore"
+import { RootStore } from "./rootStore"
 
 export type PhotonStoreProps = {
-    initStore: InitStore
+    rootStore: RootStore
+    logger: Logger<string>
     user: User
 }
 
@@ -45,7 +47,7 @@ export type PhotoData = {
 }
 
 const photoUrl = (id: string, format: PhotoFormat) =>
-    env.urls.sinkronApi + `/files/${id}.${format}`
+    join(env.urls.sinkron.api, `files/${id}.${format}`)
 
 const extractPhotoData = (doc: LoroDoc, files: Map<string, ItemFile>) => {
     let data: PhotoData = {
@@ -96,7 +98,7 @@ const extractPhotoData = (doc: LoroDoc, files: Map<string, ItemFile>) => {
 }
 
 class PhotonStore {
-    initStore: InitStore
+    rootStore: RootStore
     user: User
     api: Api
     logger: Logger<string>
@@ -106,17 +108,19 @@ class PhotonStore {
     stopFetchUser?: () => void
 
     constructor(props: PhotonStoreProps) {
-        const { user, initStore } = props
-        this.initStore = initStore
-        this.api = initStore.api
+        const { user, rootStore, logger } = props
+        this.rootStore = rootStore
+        this.logger = logger
+        this.api = new Api({
+            baseUrl: env.urls.app.api,
+            onAuthFailed: () => this.logout(),
+        })
         this.user = user
 
-        this.logger = pino({ level: "debug" })
-
         this.client = new SinkronClient({
-            wsUrl: env.urls.sinkronWs,
-            apiUrl: env.urls.sinkronApi,
-            authToken: initStore.authToken!,
+            wsUrl: env.urls.sinkron.ws,
+            apiUrl: env.urls.sinkron.api,
+            authToken: rootStore.auth.authToken!,
         })
         const col = `users/${this.user.id}`
         this.collection = this.client.collection({
@@ -130,7 +134,7 @@ class PhotonStore {
 
         autorun(() => {
             const json = JSON.stringify(toJS(this.user))
-            localStorage.setItem(USER_KEY, json)
+            localStorage.setItem("photon-user", json)
         })
     }
 
@@ -139,10 +143,7 @@ class PhotonStore {
         this.stopFetchUser = autoRetry(async (retry) => {
             this.logger.debug("Fetching user...")
 
-            const fetchUserRes = await this.api.fetch<User>({
-                method: "GET",
-                url: "/api/profile",
-            })
+            const fetchUserRes = await this.api.fetchJson<User>("profile")
             if (!fetchUserRes.isOk) {
                 this.logger.error(
                     { error: fetchUserRes.error },
@@ -162,7 +163,7 @@ class PhotonStore {
     }
 
     logout() {
-        this.initStore.logout()
+        this.rootStore.logout()
     }
 
     dispose() {

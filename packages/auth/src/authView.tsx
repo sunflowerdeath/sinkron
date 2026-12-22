@@ -1,19 +1,13 @@
 import { Col, Button, Input } from "@sinkron/ui"
-import { ResultType, FetchApiError } from "@sinkron/utils"
+import { FetchApiError } from "@sinkron/utils/api"
+import { ResultType } from "@sinkron/utils/result"
+import { validateEmail } from "@sinkron/utils/validations"
 import { observer } from "mobx-react-lite"
 import { fromPromise, IPromiseBasedObservable } from "mobx-utils"
 import React from "react"
 import { useState } from "react"
 
-import { AuthStore } from "./authStore"
-
-const validateEmail = (s: string) =>
-    s.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/) !== null // a@a.a
-
-type Otp = {
-    id: string
-    email: string
-}
+import { AuthStore, Otp, AuthByOtpResponse } from "./authStore"
 
 type EmailStepProps = {
     authStore: AuthStore
@@ -48,7 +42,6 @@ const EmailStep = observer((props: EmailStepProps) => {
     const issueOtp = () => {
         const state = authStore.issueOtp(email)
         state.then((res) => {
-            console.log(res)
             if (res.isOk) onComplete(res.value)
         })
         setIssueOtpState(fromPromise(state))
@@ -60,12 +53,10 @@ const EmailStep = observer((props: EmailStepProps) => {
         }
     }
 
-    const errorMessage = fetchPromiseErrorMessage(issueOtpState)
-
     return (
         <Col gap={16} align="normal">
             <div style={{ color: "var(--color-error)", height: "1.5rem" }}>
-                {errorMessage}
+                {fetchPromiseErrorMessage(issueOtpState)}
             </div>
             <Col gap={4}>
                 Enter your email adress:
@@ -98,15 +89,14 @@ const PasswordStep = observer((props: PasswordStepProps) => {
 
     const [password, setPassword] = useState("")
     const isValid = password.length === 6
-    const [authState, setAuthState] = useState<IPromiseBasedObservable<any>>(
-        fromPromise.resolve(),
-    )
+    const [authState, setAuthState] =
+        useState<FetchPromiseObservable<AuthByOtpResponse> | null>(null)
 
     const auth = () => {
         const state = authStore.authByOtp({
             id: otp.id,
             password,
-            clientString: "TODO", // TODO client string
+            client_string: "TODO", // TODO client string
         })
         setAuthState(fromPromise(state))
     }
@@ -118,7 +108,10 @@ const PasswordStep = observer((props: PasswordStepProps) => {
     }
 
     return (
-        <>
+        <Col gap={16} align="normal">
+            <div style={{ color: "var(--color-error)", height: "1.5rem" }}>
+                {fetchPromiseErrorMessage(authState)}
+            </div>
             <Col gap={4}>
                 <div>Enter code from your email:</div>
                 <Input
@@ -134,14 +127,14 @@ const PasswordStep = observer((props: PasswordStepProps) => {
             </Col>
             <Button
                 onClick={auth}
-                isDisabled={!isValid || authState.state === "pending"}
+                isDisabled={!isValid || authState?.state === "pending"}
             >
                 Continue
             </Button>
             <Button onClick={onGoBack} kind="transparent">
                 Use another email
             </Button>
-        </>
+        </Col>
     )
 })
 

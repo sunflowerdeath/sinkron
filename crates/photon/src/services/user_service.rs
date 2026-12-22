@@ -137,7 +137,7 @@ impl UserService {
         }
     }
 
-    pub async fn auth(
+    pub async fn auth_by_otp(
         &self,
         props: VerifyOtp,
     ) -> Result<AuthResponse, RequestError> {

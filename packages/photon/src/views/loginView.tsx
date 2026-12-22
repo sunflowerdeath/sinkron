@@ -1,128 +1,15 @@
-import { Col, Button, Input, Icon } from "@sinkron/ui"
+import { AuthView, AuthStore } from "@sinkron/auth"
+import { Col, Icon } from "@sinkron/ui"
 import { observer } from "mobx-react-lite"
-import { fromPromise, IPromiseBasedObservable } from "mobx-utils"
-import React from "react"
-import { useState } from "react"
 
-import logoSvg from "../logo2.svg"
-import { useInitStore } from "../store"
-import { validateEmail } from "../utils/validations"
+import logoSvg from "../logo.svg"
 
-type Otp = {
-    id: string
-    email: string
+type LoginViewProps = {
+    authStore: AuthStore
 }
 
-type EmailStepProps = {
-    onComplete: (otp: Otp) => void
-}
-
-const EmailStep = (props: EmailStepProps) => {
-    const { onComplete } = props
-
-    const store = useInitStore()!
-
-    const [email, setEmail] = useState("")
-    const isValid = validateEmail(email)
-    const [issueOtpState, setIssueOtpState] = useState<
-        IPromiseBasedObservable<any>
-    >(fromPromise.resolve())
-    const issueOtp = () => {
-        const state = store.issueOtp(email)
-        state.then((res) => {
-            console.log(res)
-            if (res.isOk) onComplete(res.value)
-        })
-        setIssueOtpState(fromPromise(state))
-    }
-
-    const onKeyPress = (event: React.KeyboardEvent) => {
-        if (event.key === "Enter") {
-            if (isValid) issueOtp()
-        }
-    }
-
-    return (
-        <>
-            <Col gap={4}>
-                Enter your email adress:
-                <Input
-                    value={email}
-                    onChange={setEmail}
-                    style={{ width: "100%" }}
-                    onKeyPress={onKeyPress}
-                    autoFocus
-                />
-            </Col>
-            <Button
-                onClick={() => issueOtp()}
-                isDisabled={!isValid || issueOtpState.state === "pending"}
-            >
-                Continue
-            </Button>
-        </>
-    )
-}
-
-type PasswordStepProps = {
-    otp: Otp
-    onGoBack: () => void
-}
-
-const PasswordStep = (props: PasswordStepProps) => {
-    const { onGoBack, otp } = props
-
-    const store = useInitStore()!
-
-    const [password, setPassword] = useState("")
-    const isValid = password.length === 6
-    const [verifyOtpState, setVerifyOtpState] = useState<
-        IPromiseBasedObservable<any>
-    >(fromPromise.resolve())
-
-    const verifyOtp = () => {
-        const state = store.verifyOtp(otp.id, password)
-        setVerifyOtpState(fromPromise(state))
-    }
-
-    const onKeyPress = (event: React.KeyboardEvent) => {
-        if (event.key === "Enter") {
-            if (isValid) verifyOtp()
-        }
-    }
-
-    return (
-        <>
-            <Col gap={4}>
-                <div>Enter code from your email:</div>
-                <Input
-                    value={password}
-                    onChange={setPassword}
-                    style={{ width: "100%" }}
-                    onKeyPress={onKeyPress}
-                    autoFocus
-                />
-                <div style={{ color: "var(--color-secondary)" }}>
-                    Code has been sent to "{otp.email}"
-                </div>
-            </Col>
-            <Button
-                onClick={verifyOtp}
-                isDisabled={!isValid || verifyOtpState.state === "pending"}
-            >
-                Continue
-            </Button>
-            <Button onClick={onGoBack} kind="transparent">
-                Use another email
-            </Button>
-        </>
-    )
-}
-
-type LoginState = { step: "email" } | { step: "code"; otp: Otp }
-
-const LoginView = observer(() => {
-    const [loginState, setLoginState] = useState<LoginState>({ step: "email" })
+const LoginView = observer((props: LoginViewProps) => {
+    const { authStore } = props
     return (
         <Col
             align="normal"
@@ -142,22 +29,12 @@ const LoginView = observer(() => {
                     width: "100%",
                     height: "auto",
                 }}
-                fill="#8B008B"
+                fill="var(--color-secondary)"
             />
-            {loginState.step === "email" ? (
-                <EmailStep
-                    onComplete={(otp: Otp) =>
-                        setLoginState({ step: "code", otp })
-                    }
-                />
-            ) : (
-                <PasswordStep
-                    onGoBack={() => setLoginState({ step: "email" })}
-                    otp={loginState.otp}
-                />
-            )}
+            <AuthView authStore={authStore} />
         </Col>
     )
 })
 
 export { LoginView }
+

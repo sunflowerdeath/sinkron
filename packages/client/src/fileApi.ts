@@ -1,10 +1,9 @@
 import {
-    type ResultType,
-    Result,
     fetchResult,
     FetchError,
     parseResponseAsJson,
-} from "@sinkron/utils"
+} from "@sinkron/utils/fetch"
+import { type ResultType, Result } from "@sinkron/utils/result"
 
 import { SinkronError } from "./protocol"
 

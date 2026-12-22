@@ -1,4 +1,4 @@
-import { Api } from "@sinkron/utils"
+import { Api } from "@sinkron/utils/api"
 import { makeObservable } from "mobx"
 
 export type Otp = {
@@ -9,7 +9,7 @@ export type Otp = {
 export type AuthByOtp = {
     id: string
     password: string
-    clientString: string
+    client_string: string
 }
 
 export type AuthByOtpResponse = {
@@ -43,6 +43,14 @@ class AuthStore {
             onAuthFailed: () => this.logout(),
         })
 
+        makeObservable(this, {
+            authToken: true,
+        })
+
+        setTimeout(() => this.authFromLocalStorage())
+    }
+
+    authFromLocalStorage() {
         const authToken = localStorage.getItem(
             this.props.localStorageAuthTokenKey,
         )
@@ -55,10 +63,6 @@ class AuthStore {
                 fromLocalStorage: true,
             })
         }
-
-        makeObservable(this, {
-            authToken: true,
-        })
     }
 
     async issueOtp(email: string) {

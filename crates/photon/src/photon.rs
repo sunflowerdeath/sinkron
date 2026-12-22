@@ -70,7 +70,7 @@ impl Photon {
         self.db.run_migrations(MIGRATIONS).await.unwrap();
 
         let public_server = {
-            let router = Router::new().nest("/api", self.api.router());
+            let router = self.api.router();
             let host = format!("{}:{}", self.config.host, self.config.port);
             let listener = tokio::net::TcpListener::bind(host).await.unwrap();
             axum::serve(listener, router)

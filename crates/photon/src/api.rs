@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router, middleware};
@@ -11,7 +11,9 @@ use tower_http::cors::{Any, CorsLayer};
 
 use sinkron_common::types::TriggerPayload;
 use web_common::helpers::{err_response, json_response};
-use web_common_auth::middleware::{CurrentUser, auth_middleware};
+use web_common_auth::middleware::{
+    AuthMiddlewareProps, CurrentUser, auth_middleware,
+};
 use web_common_auth::service::VerifyOtp;
 
 use crate::services::PhotonServices;
@@ -30,19 +32,25 @@ impl PhotonApi {
             .allow_origin(
                 "http://localhost:1337".parse::<HeaderValue>().unwrap(),
             )
-            .allow_methods(Any)
-            .allow_headers(Any);
+            .allow_methods([Method::GET, Method::POST])
+            .allow_headers([
+                header::CONTENT_TYPE,
+                header::ACCEPT,
+                HeaderName::from_static("x-photon-auth-token"),
+            ])
+            .allow_credentials(true);
 
         let public_router = Router::new()
             .route("/", get(root))
-            .route("/auth/issue_otp", post(issue_otp))
-            .route("/auth/verify_otp", post(verify_otp))
+            .route("/issue_otp", post(issue_otp))
+            .route("/auth_by_otp", post(auth_by_otp))
             .with_state(self.services.clone());
 
-        let auth = middleware::from_fn(auth_middleware(
-            self.services.auth.clone(),
-            "x-photon-auth-token".to_string(),
-        ));
+        let auth = middleware::from_fn(auth_middleware(AuthMiddlewareProps {
+            auth_service: self.services.auth.clone(),
+            header_name: Some("x-photon-auth-token".to_string()),
+            cookie_name: Some("photon-auth-token".to_string()),
+        }));
 
         let protected_router = Router::new()
             .route("/profile", get(profile))
@@ -125,15 +133,15 @@ async fn issue_otp(
     State(services): State<Arc<PhotonServices>>,
     Json(payload): Json<IssueOtp>,
 ) -> Response {
-    let res = services.auth.issue_otp(payload.email.clone()).await;
+    let res = services.auth.issue_otp(payload.email).await;
     json_response(res)
 }
 
-async fn verify_otp(
+async fn auth_by_otp(
     State(services): State<Arc<PhotonServices>>,
     Json(payload): Json<VerifyOtp>,
 ) -> Response {
-    let res = services.users.auth(payload).await;
+    let res = services.users.auth_by_otp(payload).await;
     json_response(res)
 }
 

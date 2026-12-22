@@ -6,5 +6,6 @@ export default defineConfig({
         target: "web",
     },
     syntax: "es2021",
+    bundle: false,
     dts: true,
 })
