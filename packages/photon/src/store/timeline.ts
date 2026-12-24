@@ -1,11 +1,12 @@
 import { SinkronCollection, Item } from "@sinkron/client"
-import { startOfDay } from "date-fns"
+import { startOfDay, compareDesc } from "date-fns"
 import { makeObservable, observable, computed } from "mobx"
 import { createTransformer, ITransformer } from "mobx-utils"
 
 import { PhotoData } from "./photonStore"
 
 export type TimelineSection = {
+    key: string
     date: Date
     items: Item<PhotoData>[]
     position: number
@@ -21,12 +22,12 @@ export type TimelineOptions = {
 }
 
 type In = Map<string, Item<PhotoData>>
-type Out = Map<string, TimelineSection>
+type Out = TimelineSection[]
 
 const dateKey = (date: Date) =>
     date.getFullYear().toString() +
-    date.getMonth().toString() +
-    date.getDay().toString()
+    String(date.getMonth() + 1).padStart(2, "0") +
+    String(date.getDate() + 1).padStart(2, "0")
 
 class Timeline {
     options: TimelineOptions
@@ -37,16 +38,19 @@ class Timeline {
         this.col = col
         this.options = options
         this.transformer = createTransformer((items: In) => {
-            const sections = new Map<string, TimelineSection>()
+            const sectionsMap = new Map<string, TimelineSection>()
             for (const item of items.values()) {
-                if (item.local === undefined) continue // Skip deleted
-                let date = item.createdAt || item.localUpdatedAt || new Date()
+                if (item.local === undefined || item.data === undefined) {
+                    continue // Skip deleted
+                }
+                let date = item.data.createdAt || new Date() // TODO what then?
                 let key = dateKey(date)
-                const section = sections.get(key)
-                if (section != undefined) {
+                const section = sectionsMap.get(key)
+                if (section !== undefined) {
                     section.items.push(item)
                 } else {
-                    sections.set(key, {
+                    sectionsMap.set(key, {
+                        key,
                         date: startOfDay(date),
                         items: [item],
                         height: 0,
@@ -54,16 +58,20 @@ class Timeline {
                     })
                 }
             }
+
+            const sectionsList = [...sectionsMap.values()]
+            sectionsList.sort((a, b) => compareDesc(a.date, b.date))
             let currentPos = 0
-            for (const section of sections.values()) {
+            for (const section of sectionsList) {
                 let rows = Math.ceil(section.items.length / this.columns)
                 let height =
-                    this.options.sectionHeaderHeight + rows * this.columnWidth
+                    this.options.sectionHeaderHeight +
+                    rows * (this.columnWidth + this.options.columnGap)
                 section.position = currentPos
                 section.height = height
                 currentPos += height
             }
-            return sections
+            return sectionsList
         })
         makeObservable(this, {
             containerWidth: observable,

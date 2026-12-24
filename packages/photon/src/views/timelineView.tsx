@@ -1,4 +1,5 @@
 import { BlobFileSource, Item } from "@sinkron/client"
+import { format } from "date-fns"
 import { LoroDoc } from "loro-crdt"
 import { observer } from "mobx-react-lite"
 import { useState, useRef, useEffect } from "react"
@@ -6,17 +7,15 @@ import { useLocation } from "wouter"
 
 import { usePhotonStore } from "../store"
 import { PhotoData, PhotoStatus } from "../store/photonStore"
-
-const SUPPORTED_TYPES = ["image/png", "image/jpeg"]
+import { TimelineSection } from "../store/timeline"
 
 type TimelinePhotoProps = {
     item: Item<PhotoData>
     size: number
-    onDelete: () => void
 }
 
 const TimelinePhoto = observer((props: TimelinePhotoProps) => {
-    const { item, size, onDelete } = props
+    const { item, size } = props
 
     const [location, navigate] = useLocation()
 
@@ -45,7 +44,7 @@ const TimelinePhoto = observer((props: TimelinePhotoProps) => {
     return (
         <div
             style={{
-                backgroundColor: "#111",
+                backgroundColor: "var(--color-background)",
                 backgroundImage: url ? `url(${url})` : undefined,
                 backgroundSize: "contain",
                 backgroundRepeat: "no-repeat",
@@ -65,15 +64,56 @@ const TimelinePhoto = observer((props: TimelinePhotoProps) => {
     )
 })
 
-const calcColumnWidth = (containerWidth: number) => {
-    const gap = 20
-    const minWidth = 200
-    const minColumns = 2
-    const maxColumns = 4
-    let columns = Math.ceil((containerWidth + gap) / (minWidth + gap))
-    columns = Math.max(Math.min(columns, maxColumns), minColumns)
-    return (containerWidth - (columns - 1) * gap) / columns
+type TimelineSectionViewProps = {
+    columnWidth: number
+    gap: number
+    headerHeight: number
+    section: TimelineSection
 }
+
+const timelineDateFormat = (date: Date) => format(date, "E, d MMM, y")
+
+const TimelineSectionView = observer((props: TimelineSectionViewProps) => {
+    const { section, columnWidth, gap, headerHeight } = props
+    const photos = section.items.map((item) =>
+        item.local === null ? null : (
+            <TimelinePhoto key={item.id} item={item} size={columnWidth} />
+        ),
+    )
+    return (
+        <div
+            style={{
+                position: "absolute",
+                top: section.position,
+                left: 0,
+                width: "100%",
+            }}
+        >
+            <div
+                style={{
+                    height: headerHeight,
+                    paddingLeft: gap,
+                }}
+            >
+                {timelineDateFormat(section.date)}
+            </div>
+            <div
+                style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap,
+                    alignContent: "flex-start",
+                    paddingLeft: gap,
+                }}
+            >
+                {photos}
+            </div>
+        </div>
+    )
+})
+
+const SUPPORTED_TYPES = ["image/png", "image/jpeg"]
 
 const TimelineView = observer(() => {
     const store = usePhotonStore()!
@@ -100,10 +140,7 @@ const TimelineView = observer(() => {
         setIsDragging(false)
         const files = e.dataTransfer.files
         for (const file of files) {
-            console.log(file)
-
             const contentType = file.type
-
             if (!SUPPORTED_TYPES.includes(contentType)) {
                 console.log(`Unsupported content-type: ${contentType}`)
                 continue
@@ -127,53 +164,54 @@ const TimelineView = observer(() => {
     }
 
     const containerRef = useRef(null)
-    const [width, setWidth] = useState(0)
     useEffect(() => {
         const element = containerRef.current
         if (!element) return
         const observer = new ResizeObserver((entries) => {
             for (let entry of entries) {
-                setWidth(calcColumnWidth(entry.contentRect.width))
+                store.timeline.containerWidth = entry.contentRect.width
             }
         })
         observer.observe(element)
         return () => observer.disconnect()
     }, [])
 
-    const photos =
-        width > 0 &&
-        Array.from(store.collection.items.values()).map((item) => {
-            return item.local === null ? null : (
-                <TimelinePhoto
-                    key={item.id}
-                    item={item}
-                    size={width}
-                    onDelete={() => store.collection.delete(item.id)}
-                />
-            )
-        })
+    const lastSection = store.timeline.sections.at(-1)
+    const height =
+        lastSection !== undefined
+            ? lastSection.position + lastSection.height
+            : 0
+
+    const sections = store.timeline.sections.map((section) => (
+        <TimelineSectionView
+            key={section.key}
+            section={section}
+            columnWidth={store.timeline.columnWidth}
+            gap={store.timeline.options.columnGap}
+            headerHeight={store.timeline.options.sectionHeaderHeight}
+        />
+    ))
 
     return (
         <div
             ref={containerRef}
             style={{
-                background: isDragging ? "#333" : "transparent",
-                display: "flex",
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 20,
+                background: isDragging
+                    ? "var(--color-background)"
+                    : "transparent",
                 width: "100%",
                 boxSizing: "border-box",
-                padding: 20,
-                alignContent: "flex-start",
                 minHeight: "100%",
+                position: "relative",
+                padding: 20,
+                height,
             }}
             onDragEnter={onDragEnter}
             onDragOver={onDragOver}
             onDragLeave={onDragLeave}
             onDrop={onDrop}
         >
-            {photos}
+            {sections}
         </div>
     )
 })

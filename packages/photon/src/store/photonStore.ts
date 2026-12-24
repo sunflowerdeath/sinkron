@@ -2,6 +2,7 @@ import { SinkronClient, SinkronCollection, ItemFile } from "@sinkron/client"
 import { Api } from "@sinkron/utils/api"
 import { autoRetry } from "@sinkron/utils/autoRetry"
 import { join } from "@sinkron/utils/join"
+import { parseISO } from "date-fns"
 import { LoroDoc, LoroMap } from "loro-crdt"
 import { makeObservable, autorun, toJS } from "mobx"
 import { Logger } from "pino"
@@ -36,6 +37,7 @@ export enum PhotoStatus {
 export type PhotoFormat = "png" | "jpeg"
 
 export type PhotoData = {
+    createdAt: Date | undefined
     status: PhotoStatus
     size: number | undefined
     urls: {
@@ -51,7 +53,8 @@ const photoUrl = (id: string, format: PhotoFormat) =>
     join(env.urls.sinkron.api, `files/${id}.${format}`)
 
 const extractPhotoData = (doc: LoroDoc, files: Map<string, ItemFile>) => {
-    let data: PhotoData = {
+    const data: PhotoData = {
+        createdAt: undefined,
         status: PhotoStatus.NotUploaded,
         size: undefined,
         urls: {
@@ -61,6 +64,11 @@ const extractPhotoData = (doc: LoroDoc, files: Map<string, ItemFile>) => {
             fullscreenPreview: undefined,
         },
         generated: undefined,
+    }
+
+    const createdAt = doc.getMap("root").get("created_at")
+    if (typeof createdAt === "string") {
+        data.createdAt = parseISO(createdAt)
     }
 
     const value = doc.getMap("root").get("generated")
@@ -131,7 +139,7 @@ class PhotonStore {
         })
 
         this.timeline = new Timeline(this.collection, {
-            sectionHeaderHeight: 60,
+            sectionHeaderHeight: 40,
             columnGap: 20,
             minColumnWidth: 200,
             minColumns: 2,

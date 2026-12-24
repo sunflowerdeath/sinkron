@@ -49,8 +49,8 @@ pub struct CreateTestUser {
 }
 
 pub struct CreateTestUserResult {
-    token: String,
-    user_id: String,
+    pub token: String,
+    pub user_id: String,
 }
 
 pub async fn create_test_user(props: CreateTestUser) -> CreateTestUserResult {

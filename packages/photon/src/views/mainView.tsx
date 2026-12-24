@@ -8,10 +8,8 @@ import { PhotoView } from "./photoView"
 import { TimelineView } from "./timelineView"
 
 const MainView = observer(() => {
-    const [location, navigate] = useLocation()
-
+    const [location, _navigate] = useLocation()
     const store = usePhotonStore()!
-
     const background = window.history.state?.background
 
     const sidebar = (
@@ -19,7 +17,7 @@ const MainView = observer(() => {
             style={{
                 width: 240,
                 flexShrink: 0,
-                background: "#333",
+                background: "var(--color-background)",
                 display: "flex",
                 flexDirection: "column",
             }}

@@ -111,7 +111,7 @@ const PhotoView = observer((props: PhotoViewProps) => {
 
     let content, actions, sidebar
     if (item && item.data) {
-        let { urls, generated, size } = item.data
+        let { urls, generated, size, createdAt } = item.data
         let { original, fullscreenPreview, local } = urls
 
         let url = local || fullscreenPreview || original
@@ -143,7 +143,7 @@ const PhotoView = observer((props: PhotoViewProps) => {
             <div
                 style={{
                     width: 320,
-                    borderLeft: "2px solid #666",
+                    borderLeft: "2px solid var(--color-elem)",
                     flexShrink: 0,
                 }}
             >
@@ -157,6 +157,7 @@ const PhotoView = observer((props: PhotoViewProps) => {
                     </Button>
                 </Row>
                 <Col gap={16} style={{ padding: "8px 10px" }}>
+                    <div>CREATEDAT: {String(createdAt)}</div>
                     {generated && (
                         <div>
                             {generated.width} &times; {generated.height} &bull;{" "}
