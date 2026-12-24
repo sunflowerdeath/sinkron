@@ -9,6 +9,7 @@ import { Logger } from "pino"
 import { User } from "../entities"
 import { env } from "../env"
 import { RootStore } from "./rootStore"
+import { Timeline } from "./timeline"
 
 export type PhotonStoreProps = {
     rootStore: RootStore
@@ -18,7 +19,7 @@ export type PhotonStoreProps = {
 
 // Data generated on the server after upload
 type GeneratedData = {
-    format: string
+    format: PhotoFormat
     height: number
     width: number
     original: string // Uuid
@@ -66,7 +67,7 @@ const extractPhotoData = (doc: LoroDoc, files: Map<string, ItemFile>) => {
     if (value instanceof LoroMap) {
         const generated = value.toJSON() as GeneratedData
         data.generated = generated
-        data.urls.original = photoUrl(generated.original, "jpeg") // TODO format
+        data.urls.original = photoUrl(generated.original, generated.format)
         data.urls.timelinePreview = photoUrl(generated.timelinePreview, "jpeg")
         data.urls.fullscreenPreview = photoUrl(
             generated.fullscreenPreview,
@@ -106,6 +107,7 @@ class PhotonStore {
     collection: SinkronCollection<PhotoData>
     isUserFetched = false
     stopFetchUser?: () => void
+    timeline: Timeline
 
     constructor(props: PhotonStoreProps) {
         const { user, rootStore, logger } = props
@@ -126,6 +128,14 @@ class PhotonStore {
         this.collection = this.client.collection({
             col,
             extractData: extractPhotoData,
+        })
+
+        this.timeline = new Timeline(this.collection, {
+            sectionHeaderHeight: 60,
+            columnGap: 20,
+            minColumnWidth: 200,
+            minColumns: 2,
+            maxColumns: 4,
         })
 
         makeObservable(this, {

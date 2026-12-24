@@ -5,46 +5,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use photon_tests::helpers::{Method, send_api_reqwest};
+
 const PHOTON_URL: &'static str = "http://localhost:80";
 const PHOTON_INTERNAL_URL: &'static str = "http://localhost:8080";
-
-enum Method {
-    Get,
-    Post,
-}
-
-async fn send_api_reqwest<T: Into<Body>>(
-    method: Method,
-    url: &str,
-    auth_token: Option<&str>,
-    payload: Option<T>,
-) -> Response {
-    let client = Client::new();
-
-    let mut req = match method {
-        Method::Get => client.get(url),
-        Method::Post => client.post(url),
-    };
-
-    let mut headers = HeaderMap::new();
-    headers
-        .insert("content-type", HeaderValue::from_static("application/json"));
-    headers.insert("accept", HeaderValue::from_static("application/json"));
-    if let Some(token) = auth_token {
-        headers.insert(
-            "x-photon-auth-token",
-            HeaderValue::from_str(token).unwrap(),
-        );
-    }
-    req = req.headers(headers);
-
-    if let Some(payload) = payload {
-        req = req.body(payload);
-    }
-
-    let res = req.send().await;
-    res.expect("Couldn't send reqwest")
-}
 
 #[derive(Deserialize)]
 struct Otp {

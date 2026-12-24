@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/photon",
+    "crates/photon-tests",
     "crates/sinkron",
     "crates/sinkron-client",
     "crates/sinkron-common",
